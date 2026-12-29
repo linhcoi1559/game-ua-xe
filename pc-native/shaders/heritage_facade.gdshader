@@ -1,16 +1,23 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D atlas : filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_diff : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_nor_gl : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_rough : filter_linear_mipmap;
 uniform float night_glow;
+varying vec2 meters;
+varying vec3 facade_axis;
 instance uniform float paint_seed;
 varying vec3 pos;
 varying float elevation;
 varying float glass_offset;
 void vertex(){
 	elevation=VERTEX.y;
+	facade_axis=normalize(MODEL_MATRIX[0].xyz);
 	// Arched front glazing in streets.bin uses centred UVs on the projecting sash.
 	glass_offset=VERTEX.z>.30?.465:0.;
 	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	meters=vec2(VERTEX.x*length(MODEL_MATRIX[0].xyz),pos.y);
 }
 void fragment(){
 	float tile=round(UV2.x);
@@ -23,16 +30,35 @@ void fragment(){
 	ALBEDO=pow(COLOR.rgb,vec3(2.2))*(.43+.67*grain)*occlusion;
 	ROUGHNESS=.84;
 	float day=1.-smoothstep(.025,.21,night_glow);
-	if(tile<3.){
-		// Use the unscaled storey height so the shade hugs each balcony slab.
-		float storey=mod(elevation,3.4);
-		float wash=texture(atlas,vec2(origin.x,1.-origin.y)*cell+vec2(.02,.02)+fract(vec2((pos.x+pos.z)*.47,elevation*.063)) * vec2(.21,.43)).r;
-		float recess=1.-smoothstep(.0,.94,3.4-storey);
-		vec3 pigment=mix(vec3(.69,.78,.82),vec3(1.,.88,.72),paint_seed);
-		float grime=.71+.32*wash-.31*recess;
-		ALBEDO*=mix(vec3(1.),mix(pigment,vec3(1.),step(1.5,tile)*.65)*grime,day);
-	}
 	if(!FRONT_FACING) NORMAL=-NORMAL;
+	float closeup=1.-smoothstep(35.,83.,length(VERTEX));
+	if(tile<3.){
+		// Physical texture scale stays constant when different lots stretch the mesh.
+		vec2 st=meters*.37+paint_seed*8.;
+		vec3 plaster=texture(plaster_diff,st).rgb;
+		vec2 bump=texture(plaster_nor_gl,st).xy*2.-1.;
+		float rough=texture(plaster_rough,st).r;
+		float run=texture(plaster_diff,st*vec2(2.7,.17)).r;
+		float storey=mod(elevation,3.4);
+		float shade=1.-smoothstep(0.,.8,3.4-storey);
+		float drip=(1.-smoothstep(.0,.74,.78-storey))*step(storey,.78);
+		vec3 pigment=mix(vec3(.67,.8,.86),vec3(1.1,.84,.6),paint_seed);
+		float wear=(.17+.43*shade+.25*drip)*clamp(.94-run,0.,1.);
+		ALBEDO*=mix(vec3(1.),pigment,day*(tile==0.?.84:.14));
+		ALBEDO*=(.62+.67*plaster)*(1.-wear)*(.96-.25*shade);
+		ROUGHNESS=.51+.45*rough;
+		vec3 along=mat3(VIEW_MATRIX)*facade_axis;
+		vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
+		NORMAL=normalize(NORMAL+closeup*(along*bump.x+up*bump.y)*.55);
+	}else if(tile==3.){
+		// Louver grooves fade out before the lamellae become subpixel.
+		float phase=elevation*68.;
+		float relief=closeup*(1.-smoothstep(1.2,3.7,fwidth(phase)));
+		vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
+		ALBEDO=mix(ALBEDO,vec3(.038,.104,.085),.57)*(1.+relief*.46*sin(phase));
+		NORMAL=normalize(NORMAL+relief*.5*up*cos(phase));
+		ROUGHNESS=.54;
+	}
 	if(tile==4.){ METALLIC=.64;ROUGHNESS=.4; }
 	if(tile==5.){
 		vec2 room=floor(vec2((pos.x+pos.z)*.42,pos.y*.29));
@@ -59,8 +85,13 @@ void fragment(){
 		vec3 glazing=mix(reflection*(.39+.53*seed+fresnel),linen,veil*.76);
 		float frame=max(1.-smoothstep(.012,.029,abs(pane.x-.465)),1.-smoothstep(.012,.024,abs(pane.y-.64)));
 		ALBEDO=mix(ALBEDO,glazing*(.33+.67*header*jamb)*(1.-.77*frame),day);
+		// Narrow fanlight spokes on the semicircular upper panes.
+		vec2 arch=pane-vec2(.465,.576);
+		float spoke=min(abs(arch.x),abs(abs(arch.x)-arch.y*1.33));
+		float grille=glass_offset>0.?closeup*step(.576,pane.y)*(1.-smoothstep(.009,.024,spoke)):0.;
+		ALBEDO=mix(ALBEDO,vec3(.026,.022,.016),grille);
 		ROUGHNESS=.22;
 		METALLIC=.32;
-		EMISSION=mix(vec3(1.,.55,.23),vec3(.81,.84,.76),step(.81,seed))*night_glow*step(.34,seed)*(.14+.36*seed+.85*lamp+1.44*pendant)*(.5+.5*jamb)*(1.-blind)*(1.-.72*furniture)*(1.-drape)*(.98-.54*side)*smoothstep(.0,.16,pane.y);
+		EMISSION=(1.-grille)*mix(vec3(1.,.55,.23),vec3(.81,.84,.76),step(.81,seed))*night_glow*step(.34,seed)*(.14+.36*seed+.85*lamp+1.44*pendant)*(.5+.5*jamb)*(1.-blind)*(1.-.72*furniture)*(1.-drape)*(.98-.54*side)*smoothstep(.0,.16,pane.y);
 	}
 }

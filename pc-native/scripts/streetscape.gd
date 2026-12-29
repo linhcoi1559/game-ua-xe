@@ -211,6 +211,47 @@ func balcony_garden(w:float, height:float, seed_id:int):
 			var pos := Vector3(x+width*(k-2.5)/6.,y+.19-.11*drop,1.12)
 			shrubs.append(frame*Transform3D(basis,pos))
 
+# Packed facade modules have two or three bays and a fixed 3.4 m shop floor.
+# Match the vertical stretch in Heritage.upper, including mixed arched/flat floors.
+func facade_trim(w: float, h: float, seed_id: int):
+	var levels := clampi(roundi(h/3.4),2,5)
+	var lift := (h-3.4)/float(levels-1)
+	var module := seed_id%4
+	var stone: String = ["e6d5b3","eadfc7","cbbca6","e2d3ba"][(seed_id>>5)%4]
+	var metal: String = ["315451","744531","34414b"][(seed_id>>8)%3]
+	# Alpha tags are read by street_finish, with the same draw batch as the shops.
+	var fluted := Color(Color(stone),.94)
+	var teeth := Color(Color(stone),.97)
+	for side in [-1,1]:
+		var x:float = side*(w*.5-.16)
+		box(x,(h+3.6)*.5,.31,.245,h-3.6,.23,fluted)
+		box(x,3.81,.39,.36,.32,.28,stone)
+		box(x,h-.26,.38,.39,.21,.36,stone)
+		box(x,h-.39,.39,.32,.064,.32,metal)
+	for floor_id in levels-1:
+		var base := 3.4+lift*floor_id
+		if floor_id>0:
+			box(0,base-.067,.38,w,.16,.43,stone)
+			box(0,base-.18,.33,w,.063,.41,metal)
+		if module<2 and floor_id<2:
+			var count := 2+module
+			for bay in count:
+				var bx := w*((bay+.5)/count-.5)
+				var apex := base+lift*.794
+				box(bx,apex,.41,.22,.33,.21,stone)
+				box(bx,apex+.16,.43,.29,.072,.24,stone)
+	# Projecting drip edge and a row of dentils below the coping.
+	box(0,h-.06,.49,w,.19,.39,teeth)
+	box(0,h+.085,.43,w+.09,.119,.73,stone)
+	box(0,h+.177,.46,w+.12,.069,.79,metal)
+	if module in [0,3]:
+		var peak := Vector2(0,h+.82)
+		for side in [-1,1]:
+			box(side*w*.22,h+.50,.315,w*.44,.64,.14,Color(Color(stone),.914 if side<0 else .925))
+			profile(Vector2(side*w*.44,h+.21),peak,.46,.135,stone)
+		box(0,h+.43,.37,.4,.4,.3,stone)
+		box(0,h+.43,.54,.23,.23,.072,metal)
+
 func facade(poly: PackedVector2Array, height: float, id: int):
 	var bounds := Rect2(poly[0],Vector2.ZERO)
 	for pt in poly: bounds = bounds.expand(pt)
@@ -247,6 +288,7 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			if web_front:
 				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else seed_id)
 				if height<=18.7 and gap>1.32:
+					facade_trim(w,height,seed_id)
 					balcony_garden(w,height,seed_id)
 			else:
 				if height<23. and w>3.9:
@@ -310,6 +352,14 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			var bronze := "a87c46" if variant%2 else "533c2c"
 			box(0,1.38,.05,w-.2,2.76,.095,"171d1c")
 			box(0,1.27,.11,w*.265,2.44,.055,"23312f")
+			# Glazed paired doors with timber kick panels and a transom.
+			box(0,2.15,.19,w*.28,.08,.096,bronze)
+			box(0,1.33,.155,.048,2.45,.05,bronze)
+			for leaf in [-1,1]:
+				var dx:float = leaf*w*.071
+				box(dx,.55,.163,w*.129,.55,.045,bronze)
+				box(dx,.55,.193,w*.105,.39,.026,paint)
+				box(dx,1.46,.146,w*.118,1.22,.014,Color(.17,.22,.26,.765))
 			box(0,.15,.29,w*.31,.15,.54,"746a5e")
 			for side in [-1,1]:
 				var x: float = side*w*.307
@@ -341,6 +391,12 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 				box(w*.4,3.12,.86,.145,.82,.71,paint)
 				box(w*.4,3.44,.86,.16,.035,.73,"d6b885")
 			box(0,3.18,.15,w-.06,.73,.29,paint)
+			for edge_y in [2.91,3.47]:
+				box(0,edge_y,.306,w-.16,.023,.027,"d5af74")
+			for side in [-1,1]:
+				box(side*(w*.5-.17),1.44,.31,.246,2.86,.42,paint)
+				box(side*(w*.5-.17),.31,.35,.33,.61,.47,"897967")
+				box(side*(w*.5-.17),2.69,.35,.35,.19,.51,bronze)
 			box(0,3.59,.19,w,.11,.44,"ead7ad")
 			# Recessed sign lighting and projecting, double-sided lanterns.
 			var light_color:=Color.html(DISPLAY_LIGHTS[variant])
@@ -376,10 +432,10 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			var local_names := ["HỒNG VÂN","BẾP NHỎ","TƠ TẰM","THƯ QUÁN","HƯƠNG SEN","BÚN THANG"]
 			label.text = [SHOPS,names,local_names][(seed_id%13)/5][variant]
 			label.font_size = 78
-			label.pixel_size = minf(.006,w/700)
+			label.pixel_size = minf(.0052,w/740)
 			label.modulate = Color("ffe6b0")
 			label.outline_size = 2
-			label.transform = frame.translated_local(Vector3(0,3.18,.31))
+			label.transform = frame.translated_local(Vector3(0,3.15,.339))
 			label.visibility_range_end = 48
 			label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			label.double_sided = false

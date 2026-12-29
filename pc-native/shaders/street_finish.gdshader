@@ -7,6 +7,11 @@ varying vec3 local_view;
 varying vec3 axis;
 
 void vertex(){
+	// Taper each half of the pediment from the central ridge to the coping.
+	if(COLOR.a>.91 && COLOR.a<.93 && VERTEX.y>0.){
+		float end=COLOR.a<.92?(.5-VERTEX.x):(.5+VERTEX.x);
+		VERTEX.y-=end*.95;
+	}
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	axis=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	local_view=transpose(mat3(normalize(MODEL_MATRIX[0].xyz),normalize(MODEL_MATRIX[1].xyz),normalize(MODEL_MATRIX[2].xyz)))*(CAMERA_POSITION_WORLD-world);
@@ -23,10 +28,31 @@ void fragment(){
 		ALBEDO*=.74+.28*smoothstep(.0,.45,3.4-mod(world.y-.36,3.4));
 	}
 	ROUGHNESS=.69+.25*surface.r;
+	// Fluted pilasters and a toothed cornice share the existing block MultiMesh.
+	if(COLOR.a>.93 && COLOR.a<.99 && abs(axis.y)<.4){
+		bool column=COLOR.a<.955;
+		float phase=column?UV.x*4.:uv.x*3.8;
+		float fade=1.-smoothstep(.17,.56,fwidth(phase));
+		float groove=column?cos(phase*6.283):smoothstep(.23,.32,abs(fract(phase)-.5));
+		vec3 across=mat3(VIEW_MATRIX)*vec3(axis.z,0.,-axis.x);
+		float slope=column?sin(phase*6.283):groove*sign(fract(phase)-.5);
+		NORMAL=normalize(NORMAL+across*(fade*.46*slope));
+		ALBEDO*=column?.86+.19*fade*groove:.94-.59*fade*groove;
+	}
 	if(COLOR.a>.78 && COLOR.a<.91){
 		float edge=smoothstep(.0,.12,min(UV.x,1.-UV.x));
 		EMISSION=COLOR.rgb*night_glow*(1.35+1.33*edge);
 		ROUGHNESS=.29;
+	}
+	if(COLOR.a>.75 && COLOR.a<.78){
+		// Entrance glass is darker than the illuminated display on either side.
+		float transom=1.-smoothstep(.01,.026,abs(UV.y-.24));
+		float curtain=smoothstep(.56,.87,UV.x)*(.67+.26*cos(UV.x*33.));
+		float reveal=smoothstep(.0,.13,min(UV.x,1.-UV.x))*(1.-transom);
+		ALBEDO=mix(vec3(.012,.018,.021),COLOR.rgb*(1.43-UV.y),reveal);
+		EMISSION=vec3(.96,.56,.26)*night_glow*reveal*(.13+.21*curtain);
+		ROUGHNESS=.19;
+		METALLIC=.34;
 	}
 	if(COLOR.a<.75){
 		// Ray-box intersection for a recessed room behind each shop window.

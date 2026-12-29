@@ -1,10 +1,10 @@
-# Vòng Phố — Hà Nội · PC Native v1.0.5 và Web Edition
+# Vòng Phố — Hà Nội · PC Native v1.0.6 và Web Edition
 
 Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên bản độc lập** để bạn tự chọn bản phù hợp để tải về chơi ngay hoặc phát triển tiếp:
 
 | Phiên bản | Công nghệ | Điểm mạnh | Cách tải & chơi ngay |
 | --- | --- | --- | --- |
-| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | **Avenue Driver** với buồng lái 3D, ba gương chiếu hậu, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.5.exe` tại **[PC v1.0.5](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.5)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
+| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | **Avenue Driver** với buồng lái 3D, ba gương chiếu hậu, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.6.exe` tại **[PC v1.0.6](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.6)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
 | **2. Bản Web / Desktop** | **Three.js · Vite · Electron** | Chơi được trên trình duyệt (hoặc app Desktop offline), có **Garage mua/độ xe bằng VNĐ**, **Biển số 3D tùy chỉnh**, **Ghost Replay**, **6 Nhiệm vụ Hà Nội**, Vòng Hồ Gươm & Hồ Tây | Tải `VongPhoHaNoi-Web-Desktop-v1.0.1.exe` hoặc `VongPhoHaNoi-Web-Static-v1.0.1.zip` tại **[Web v1.0.1](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.1)**, hoặc giải nén repo → chạy **`CHOI-BAN-WEB.bat`** |
 
 ---
@@ -13,7 +13,7 @@ Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên b�
 
 ### Tùy chọn A — Chọn đúng bản cần tải ở mục Releases *(Nhanh nhất)*
 Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/linhcoi1559/game-ua-xe/releases)** và tải file bạn muốn:
-1. **`VongPhoHaNoi-PC-Native-v1.0.5.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
+1. **`VongPhoHaNoi-PC-Native-v1.0.6.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
 2. **`VongPhoHaNoi-Web-Desktop-v1.0.1.exe`** — Bản **Web đóng gói Desktop Portable** (Windows 64-bit, mở là chơi, tự lưu save ra `%APPDATA%\VongPho-HaNoi\`).
 3. **`VongPhoHaNoi-Web-Static-v1.0.1.zip`** — Bản **Web tĩnh (`dist/`)** để đẩy thẳng lên Cloudflare Pages / Vercel / Netlify chơi trên web.
 
@@ -25,7 +25,9 @@ Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/l
 
 ---
 
-## Avenue Driver · PC Native v1.0.5
+## Avenue Driver · PC Native v1.0.6
+
+**Mặt tiền phố Hà Nội** · Nhà thấp tầng có thêm phào chỉ, trụ có rãnh, khóa vòm và ô kính hình quạt. Các cửa hàng có cửa gỗ hai cánh, nẹp biển hiệu và chân trụ ốp đá. Vật liệu vữa dùng bản đồ màu, pháp tuyến và độ nhám cùng tỉ lệ theo mét giữa các căn nhà. Chi tiết cửa chớp giảm dần ở xa để hạn chế nhấp nháy.
 
 Nhấn **T** đến chế độ **Ban ngày**. Nắng xiên qua tán cây, lá trong bóng râm sẫm hơn phần ngọn. Trên các tuyến phố quanh hồ, một số ban công có thêm bồn cây và giá đỡ. Màu sơn, rèm và độ sáng của kính thay đổi giữa các căn nhà.
 
@@ -94,7 +96,7 @@ Từ thư mục gốc, dùng Godot 4.4.1 có Windows export templates và chạy
 godot --headless --path pc-native --import
 godot --headless --path pc-native --export-release "Windows Desktop Split" "play/VongPhoHaNoi.exe"
 New-Item -ItemType Directory -Force release-native
-godot --headless --path pc-native --export-release "Windows Desktop" "../release-native/VongPhoHaNoi-PC-Native-v1.0.5.exe"
+godot --headless --path pc-native --export-release "Windows Desktop" "../release-native/VongPhoHaNoi-PC-Native-v1.0.6.exe"
 ./tools/test-driver.ps1
 ./tools/test-driver.ps1 -RainOnly
 ./tools/test-driver.ps1 -NightOnly
