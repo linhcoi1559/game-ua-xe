@@ -1,11 +1,11 @@
 import fs from 'node:fs';
-const dst='godot-native/assets/avenue/';
+const dst='pc-native/assets/avenue/';
 fs.mkdirSync(dst,{recursive:true});
 for(const file of ['chip.png','weather.png','fields.png']){
-  fs.copyFileSync('public/strada/'+file,dst+file);
+  fs.copyFileSync('web-edition/public/strada/'+file,dst+file);
 }
 
-import {bladeMap,foldedBlade} from '../src/strada/street-leaves.js';
+import {bladeMap,foldedBlade} from '../web-edition/src/strada/street-leaves.js';
 const blade=foldedBlade(1);
 fs.writeFileSync(dst+'blade.json',JSON.stringify({
   positions:[...blade.attributes.position.array],

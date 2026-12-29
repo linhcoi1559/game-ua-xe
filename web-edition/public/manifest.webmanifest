@@ -1,0 +1,33 @@
+{
+  "name": "Vòng Phố — Hà Nội",
+  "short_name": "Vòng Phố",
+  "description": "Game lái xe 3D vòng quanh Hồ Gươm, Tràng Tiền và Nhà hát Lớn Hà Nội.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#111512",
+  "theme_color": "#111512",
+  "categories": ["games"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

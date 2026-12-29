@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const GODOT_ASSETS = path.join(ROOT, 'godot-native', 'assets');
+const WEB_ROOT = path.join(ROOT, 'web-edition');
+const GODOT_ASSETS = path.join(ROOT, 'pc-native', 'assets');
 
 fs.mkdirSync(path.join(GODOT_ASSETS, 'cars'), { recursive: true });
 fs.mkdirSync(path.join(GODOT_ASSETS, 'pbr'), { recursive: true });
@@ -243,7 +244,7 @@ function writeGLB(outPath, meshName, group, paintHex) {
 // 1. Export all 3 Strada high-poly cars + lightweight AI/traffic variants into Godot-ready .glb files
 const exportedSpecs = [];
 for (const meta of CAR_META) {
-  const carFile = path.join(ROOT, 'public', 'models', `${meta.id}.car`);
+  const carFile = path.join(WEB_ROOT, 'public', 'models', `${meta.id}.car`);
   const parsed = parseCarBinary(carFile);
   const bodyPath = path.join(GODOT_ASSETS, 'cars', `car_${meta.id}_body.glb`);
   const wheelPath = path.join(GODOT_ASSETS, 'cars', `car_${meta.id}_wheel.glb`);
@@ -251,7 +252,7 @@ for (const meta of CAR_META) {
   writeGLB(wheelPath, `car_${meta.id}_wheel`, parsed.wheel, meta.defaultPaint);
 
   // Also export lite body & wheel for 24+ smooth AI traffic & race rival cars!
-  const liteFile = path.join(ROOT, 'public', 'models', `${meta.id}-lite.car`);
+  const liteFile = path.join(WEB_ROOT, 'public', 'models', `${meta.id}-lite.car`);
   if (fs.existsSync(liteFile)) {
     const liteParsed = parseCarBinary(liteFile);
     writeGLB(path.join(GODOT_ASSETS, 'cars', `car_${meta.id}_lite_body.glb`), `car_${meta.id}_lite_body`, liteParsed.body, meta.defaultPaint);
@@ -285,18 +286,18 @@ const copyDir = (src, dst, filterExt = null) => {
   return count;
 };
 
-const pbrCount = copyDir(path.join(ROOT, 'public', 'pbr'), path.join(GODOT_ASSETS, 'pbr'), ['.jpg', '.png', '.webp']);
-const facadeCount = copyDir(path.join(ROOT, 'public', 'facades'), path.join(GODOT_ASSETS, 'facades'), ['.jpg', '.png']);
-const poleSrc = path.join(ROOT, 'public', 'models', 'hanoi', 'pole-and-cables.glb');
+const pbrCount = copyDir(path.join(WEB_ROOT, 'public', 'pbr'), path.join(GODOT_ASSETS, 'pbr'), ['.jpg', '.png', '.webp']);
+const facadeCount = copyDir(path.join(WEB_ROOT, 'public', 'facades'), path.join(GODOT_ASSETS, 'facades'), ['.jpg', '.png']);
+const poleSrc = path.join(WEB_ROOT, 'public', 'models', 'hanoi', 'pole-and-cables.glb');
 if (fs.existsSync(poleSrc)) {
   fs.copyFileSync(poleSrc, path.join(GODOT_ASSETS, 'models', 'pole-and-cables.glb'));
 }
 for (const jsonName of ['hanoi-map.json', 'hanoi-survey.json', 'hanoi-known.json', 'hanoi-frontages.json']) {
-  const s = path.join(ROOT, 'src', jsonName);
+  const s = path.join(WEB_ROOT, 'src', jsonName);
   if (fs.existsSync(s)) fs.copyFileSync(s, path.join(GODOT_ASSETS, 'data', jsonName));
 }
 // Copy app icon for Godot window & Windows exe
-const iconSrc = path.join(ROOT, 'public', 'icon-512.png');
+const iconSrc = path.join(WEB_ROOT, 'public', 'icon-512.png');
 if (fs.existsSync(iconSrc)) fs.copyFileSync(iconSrc, path.join(GODOT_ASSETS, 'icon.png'));
 
 console.log(`Copied ${pbrCount} PBR maps, ${facadeCount} Hanoi facade photos, and OSM datasets to ${GODOT_ASSETS}`);

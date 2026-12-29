@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import * as T from 'three';
-import {habitatData} from '../src/strada/street-trees.js';
-import {crownMesh} from '../src/strada/nature-lod.js';
-import {villageBatch, villageTile} from '../src/strada/village-facade.js';
-import {buildHanoiBuilding} from '../src/hanoi-shophouses.js';
-import {random} from '../src/strada/route.js';
+import {habitatData} from '../web-edition/src/strada/street-trees.js';
+import {crownMesh} from '../web-edition/src/strada/nature-lod.js';
+import {villageBatch, villageTile} from '../web-edition/src/strada/village-facade.js';
+import {buildHanoiBuilding} from '../web-edition/src/hanoi-shophouses.js';
+import {random} from '../web-edition/src/strada/route.js';
 
-const out='godot-native/assets/avenue/';
+const out='pc-native/assets/avenue/';
 fs.mkdirSync(out,{recursive:true});
 for(const file of ['botany.webp','bark.png','treeline.webp','facade-materials.webp'])
-  fs.copyFileSync('public/strada/'+file,out+file);
-fs.copyFileSync('public/STRADA-LICENSE.txt',out+'STRADA-LICENSE.txt');
-globalThis.fetch=async path=>new Response(fs.readFileSync('public/'+path));
+  fs.copyFileSync('web-edition/public/strada/'+file,out+file);
+fs.copyFileSync('web-edition/public/STRADA-LICENSE.txt',out+'STRADA-LICENSE.txt');
+globalThis.fetch=async path=>new Response(fs.readFileSync('web-edition/public/'+path));
 const trees=await habitatData();
 const data=[];
 function pack(g,tree){
