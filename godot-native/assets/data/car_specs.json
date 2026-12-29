@@ -1,0 +1,50 @@
+[
+  {
+    "id": 0,
+    "name": "Corsa 6S",
+    "defaultPaint": "#9e1508",
+    "powerHp": 518,
+    "weightKg": 1510,
+    "grip": 1.08,
+    "redline": 8200,
+    "cylinders": 6,
+    "offset": 0.842,
+    "radius": 0.352,
+    "frontRadius": 0.34,
+    "rearZ": 1.338,
+    "frontZ": -1.202,
+    "tailZ": 2.274
+  },
+  {
+    "id": 1,
+    "name": "Falco R",
+    "defaultPaint": "#e5980e",
+    "powerHp": 702,
+    "weightKg": 1430,
+    "grip": 1.16,
+    "redline": 9000,
+    "cylinders": 10,
+    "offset": 0.885,
+    "radius": 0.364,
+    "frontRadius": 0.352,
+    "rearZ": 1.453,
+    "frontZ": -1.317,
+    "tailZ": 2.36
+  },
+  {
+    "id": 2,
+    "name": "Strale 82",
+    "defaultPaint": "#164a8a",
+    "powerHp": 362,
+    "weightKg": 1150,
+    "grip": 1.02,
+    "redline": 7600,
+    "cylinders": 6,
+    "offset": 0.823,
+    "radius": 0.334,
+    "frontRadius": 0.322,
+    "rearZ": 1.313,
+    "frontZ": -1.177,
+    "tailZ": 2.208
+  }
+]

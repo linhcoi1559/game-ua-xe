@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#19211d"/>
+      <stop offset="100%" stop-color="#0d1210"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7d378"/>
+      <stop offset="100%" stop-color="#d29530"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="88" fill="none" stroke="url(#gold)" stroke-width="10" stroke-opacity="0.35"/>
+  <!-- Stylized racing chevron + Hồ Gươm loop emblem -->
+  <path d="M126 142h52l-38 228h-52z" fill="url(#gold)"/>
+  <path d="M214 142h94c64 0 106 36 106 96 0 74-58 132-146 132h-92l38-228zm55 54l-19 118h30c44 0 72-26 72-70 0-31-18-48-52-48h-31z" fill="url(#gold)"/>
+  <circle cx="386" cy="364" r="22" fill="#d94230"/>
+</svg>

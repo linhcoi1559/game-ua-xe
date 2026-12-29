@@ -1,0 +1,213 @@
+extends Node3D
+
+var world: HanoiWorld
+var car: FreeRoamCar
+var camera_rig: CameraRig
+var car_audio: CarAudio
+var traffic: TrafficSystem
+var race_mgr: RaceManager
+var hud: RacingHUD
+
+var current_street: String = "Lê Thái Tổ"
+var _street_poll_timer: float = 0.0
+var _last_spot_idx: int = 0
+var _smoke_screenshot_path: String = ""
+var frame_times: Array[int] = []
+var previous_tick: int
+var warm_pipelines: int
+var warm_physics: int
+var sample_start: int
+var moving_frames := 0
+var drive_start_frame := 120
+const DRIVE_FRAMES := 900
+var _smoke_frames: int = 0
+
+func _ready() -> void:
+	Engine.max_fps = 0 if OS.get_cmdline_user_args().has("--uncapped") else 60
+	# Check optional automated verification flag: --smoke-screenshot=<path>
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--smoke-screenshot="):
+			_smoke_screenshot_path = arg.substr("--smoke-screenshot=".length())
+
+	if _smoke_screenshot_path != "" and OS.get_cmdline_user_args().has("--benchmark"):
+		get_window().mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+	world = HanoiWorld.new()
+	world.name = "HanoiWorld"
+	add_child(world)
+
+	car = FreeRoamCar.new()
+	car.name = "PlayerCar"
+	add_child(car)
+
+	camera_rig = CameraRig.new()
+	camera_rig.name = "CameraRig"
+	add_child(camera_rig)
+
+	car_audio = CarAudio.new()
+	car_audio.name = "CarAudio"
+	add_child(car_audio)
+
+	traffic = TrafficSystem.new()
+	traffic.name = "TrafficSystem"
+	add_child(traffic)
+	traffic.setup(world)
+
+	race_mgr = RaceManager.new()
+	race_mgr.name = "RaceManager"
+	add_child(race_mgr)
+	race_mgr.setup(world)
+
+	hud = RacingHUD.new()
+	hud.name = "RacingHUD"
+	add_child(hud)
+	hud.set_world_ref(world)
+
+	# Wire Garage, Race, Traffic & Tuning signals
+	hud.car_selected.connect(func(id: int): car.load_car(id, false))
+	hud.paint_selected.connect(func(col: Color): car.set_paint_color(col))
+	hud.weather_selected.connect(_apply_weather)
+	hud.drift_mode_toggled.connect(func(v: bool): car.drift_setup = v)
+	hud.manual_toggled.connect(func(v: bool): car.manual_transmission = v)
+	hud.power_changed.connect(func(m: float): car.power_multiplier = m)
+	hud.teleport_requested.connect(_teleport_car)
+	hud.race_requested.connect(func(cid: int): race_mgr.start_race(cid, car, camera_rig))
+	hud.race_stopped.connect(func(): race_mgr.stop_race(); car.set_input_locked(false))
+	hud.traffic_toggled.connect(func(v: bool): traffic.set_traffic_enabled(v))
+	hud.menu_closed.connect(func(): car.set_input_locked(race_mgr.is_racing and race_mgr.countdown_timer > 0.0))
+
+	_teleport_car(0)
+	_apply_weather(0)
+	if not _smoke_screenshot_path.is_empty():
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--spot="): _teleport_car(int(arg.get_slice("=",1)))
+			if arg.begins_with("--weather="): _apply_weather(int(arg.get_slice("=",1)))
+			if arg.begins_with("--race="): race_mgr.start_race(int(arg.get_slice("=",1)), car, camera_rig)
+
+func _apply_weather(idx: int) -> void:
+	world.set_weather(idx)
+	car.wet_surface = (world.weather_index == 2)
+	var lights := world.weather_index in [0, 1, 2]
+	car.set_headlights(lights)
+	if is_instance_valid(traffic):
+		traffic.set_headlights(lights)
+
+func _teleport_car(spot_idx: int) -> void:
+	if is_instance_valid(race_mgr) and race_mgr.is_racing:
+		race_mgr.stop_race()
+		car.set_input_locked(false)
+	_last_spot_idx = clampi(spot_idx, 0, HanoiWorld.TELEPORT_SPOTS.size() - 1)
+	var spot: Dictionary = HanoiWorld.TELEPORT_SPOTS[_last_spot_idx]
+	car.teleport_to(spot["pos"], float(spot["yaw"]))
+	camera_rig.snap_to_car(car)
+	current_street = world.get_nearest_street(car.global_position)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+
+	if event.is_action_pressed("pause_menu") or event.is_action_pressed("garage_toggle"):
+		var opening := not hud.is_garage_open()
+		hud.set_garage_open(opening)
+		car.set_input_locked(opening)
+		return
+
+	if event.keycode == KEY_F11:
+		var mode := DisplayServer.window_get_mode()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+
+	if hud.is_garage_open():
+		return
+
+	if event.is_action_pressed("cam_cycle"):
+		camera_rig.cycle_mode()
+	elif event.is_action_pressed("weather_cycle"):
+		_apply_weather(world.weather_index + 1)
+	elif event.is_action_pressed("reset_car"):
+		_teleport_car(_last_spot_idx)
+	elif event.is_action_pressed("shift_down"):
+		car.shift_gear(-1)
+	elif event.is_action_pressed("shift_up"):
+		car.shift_gear(1)
+	elif event.keycode == KEY_M:
+		car_audio.toggle_mute()
+	elif event.keycode == KEY_1:
+		car.load_car(0, false)
+	elif event.keycode == KEY_2:
+		car.load_car(1, false)
+	elif event.keycode == KEY_3:
+		car.load_car(2, false)
+	elif event.keycode == KEY_V:
+		var near_westlake := car.global_position.x < -220.0 and car.global_position.z < -220.0
+		race_mgr.start_race(1 if near_westlake else 0, car, camera_rig)
+
+func _process(delta: float) -> void:
+	camera_rig.update_camera(car, delta)
+	car_audio.update_audio(car, delta)
+	world.update_rain_anchor(car.global_position)
+	world.kerb.mat.set_shader_parameter("wake",Vector4(car.global_position.x,car.global_position.z,car.linear_velocity.x,car.linear_velocity.z))
+	var forward := -car.global_basis.z
+	world.asphalt_mat.set_shader_parameter("vehicle",Vector4(car.global_position.x,car.global_position.z,forward.x,forward.z))
+	world.asphalt_mat.set_shader_parameter("lamps",Vector2(float(car.headlights_on),float(car.braking_vis)))
+	traffic.update_traffic(car, delta)
+	race_mgr.update_race(car, delta)
+
+	_street_poll_timer -= delta
+	if _street_poll_timer <= 0.0:
+		_street_poll_timer = 0.25
+		current_street = world.get_nearest_street(car.global_position)
+
+	hud.update_hud(
+		car, current_street,
+		HanoiWorld.WEATHER_NAMES[world.weather_index],
+		CameraRig.MODE_NAMES[camera_rig.mode_index],
+		traffic.get_traffic_positions(),
+		race_mgr
+	)
+
+	if _smoke_screenshot_path != "":
+		_smoke_frames += 1
+		var tick := Time.get_ticks_usec()
+		if _smoke_frames == 120:
+			sample_start = tick
+			warm_pipelines = int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))
+			warm_physics = Engine.get_physics_frames()
+			if OS.get_cmdline_user_args().has("--drive-test"): Input.action_press("throttle")
+		elif _smoke_frames > 120:
+			frame_times.append(tick-previous_tick)
+			if tick-previous_tick>20000:
+				print("Frame ",frame_times.size()," ms ",(tick-previous_tick)*.001," km/h ",car.speed_kmh," physics ms ",Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.," draw pipelines ",int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))-warm_pipelines)
+			if car.speed_kmh>10.: moving_frames += 1
+			if _smoke_frames-drive_start_frame>100 and car.speed_kmh<6. and OS.get_cmdline_user_args().has("--repeat-drive"):
+				print("Restart frame ",_smoke_frames-120)
+				drive_start_frame = _smoke_frames
+				_teleport_car(_last_spot_idx)
+		previous_tick = tick
+		if _smoke_frames == 120 + DRIVE_FRAMES:
+			print("New draw pipelines: ",int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))-warm_pipelines," physics ticks: ",Engine.get_physics_frames()-warm_physics)
+			print("Window: ",get_window().size," scale: ",get_viewport().scaling_3d_scale)
+			print("Frames above 10 km/h: ",moving_frames,"/",DRIVE_FRAMES)
+			var worst_second := 0
+			var window_us := 0
+			for idx in frame_times.size():
+				window_us += frame_times[idx]
+				if idx>=60: window_us -= frame_times[idx-60]
+				worst_second = maxi(worst_second,window_us)
+			print("FPS limit ",Engine.max_fps," lowest rolling 60-frame FPS ",60000000.0/worst_second," frames >20 ms ",frame_times.filter(func(t): return t>20000).size()," worst ms ",frame_times.max()*.001)
+			for idx in frame_times.size():
+				if frame_times[idx]>25000:
+					print("Slow frame ",idx," ms ",frame_times[idx]*.001)
+			frame_times.sort()
+			print("Average FPS: ",DRIVE_FRAMES*1000000.0/(tick-sample_start)," p99 ms: ",frame_times[ceili(DRIVE_FRAMES*.99)-1]*.001," frames over 16.67ms: ",frame_times.filter(func(t): return t>16667).size(),"/",frame_times.size())
+		if _smoke_frames == 50 and not OS.get_cmdline_user_args().has("--benchmark"):
+			# Verify live physics: apply brief forward impulse & print sustained FPS after shader warmup
+			car.apply_central_impulse(-car.global_transform.basis.z * car.mass * 18.0)
+		elif _smoke_frames == (120 + DRIVE_FRAMES if OS.get_cmdline_user_args().has("--benchmark") else 105):
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(_smoke_screenshot_path)
+			print("SMOKE_OK speed_kmh=%.1f grounded=%d pos=%s street=%s fps=%d" % [
+				car.speed_kmh, car.grounded_wheels, str(car.global_position), current_street, Engine.get_frames_per_second()
+			])
+			print("Draws: ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," VRAM MiB: ",Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.)
+			get_tree().quit(0)
+

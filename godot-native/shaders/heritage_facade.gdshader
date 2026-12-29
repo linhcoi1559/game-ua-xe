@@ -1,0 +1,38 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D atlas : filter_linear_mipmap_anisotropic;
+uniform float night_glow;
+varying vec3 pos;
+void vertex(){
+	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+}
+void fragment(){
+	float tile=round(UV2.x);
+	vec2 cell=vec2(.25,.5);
+	vec2 origin=vec2(mod(tile,4.),1.-floor(tile*.25));
+	vec2 at=(origin+(clamp(fract(UV),vec2(.02),vec2(.98))*246.+5.)/256.)*cell;
+	at.y=1.-at.y;
+	vec3 grain=textureGrad(atlas,at,dFdx(UV)*cell,dFdy(UV)*cell).rgb;
+	float occlusion=UV2.y*(.72+.28*smoothstep(.0,.63,3.4-mod(pos.y,3.4)));
+	ALBEDO=pow(COLOR.rgb,vec3(2.2))*(.43+.67*grain)*occlusion;
+	ROUGHNESS=.84;
+	if(!FRONT_FACING) NORMAL=-NORMAL;
+	if(tile==4.){ METALLIC=.64;ROUGHNESS=.4; }
+	if(tile==5.){
+		vec2 room=floor(vec2((pos.x+pos.z)*.42,pos.y*.29));
+		float seed=fract(sin(dot(room,vec2(38.71,19.24)))*842.21);
+		vec2 pane=tile==5. && (UV.x<0. || UV.y<0.) ? UV+.465 : UV;
+		vec3 sight=normalize(mat3(INV_VIEW_MATRIX)*VIEW);
+		vec3 facing=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+		vec3 across=normalize(cross(vec3(0.,1.,0.),facing)+vec3(.0001));
+		vec2 back=pane-vec2(dot(sight,across),sight.y)*.34/max(.16,dot(NORMAL,VIEW));
+		float side=smoothstep(.36,.53,abs(back.x-.47));
+		float drape=smoothstep(.26,.4,abs(pane.x-.47))*(.58+.29*cos(pane.x*81.));
+		float lamp=exp(-6.*distance(back,vec2(.47,.66)));
+		float fresnel=pow(1.-abs(dot(VIEW,NORMAL)),3.);
+		ALBEDO=mix(vec3(.018,.041,.053),vec3(.16,.24,.29),fresnel+.28*UV.y);
+		ROUGHNESS=.22;
+		METALLIC=.32;
+		EMISSION=mix(vec3(1.,.55,.23),vec3(.81,.84,.76),step(.81,seed))*night_glow*step(.43,seed)*(.21+.42*seed+.52*lamp)*(1.-drape)*(.98-.54*side)*smoothstep(.0,.16,pane.y);
+	}
+}

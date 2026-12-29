@@ -1,0 +1,450 @@
+extends RefCounted
+
+# Batch repeated masonry, ironwork and paving by city block.
+var heritage = preload("res://scripts/heritage.gd").new()
+var blocks := {}
+var frame := Transform3D.IDENTITY
+var roads := {}
+var lots := {}
+var shrubs: Array[Transform3D] = []
+var candidates := []
+var occupied := []
+var parent: Node3D
+const SHOPS = ["CÀ PHÊ HỒ", "TIỆM BÁNH", "LỤA HÀ NỘI", "NHÀ SÁCH", "TRÀ SEN", "PHỞ HÀ NỘI"]
+const PAINT = ["163a36","672e22","263745","402819","333d2b","57252c"]
+
+func cell(p: Vector2) -> Vector2i:
+	return Vector2i((p / 32.0).floor())
+
+func clearance(p: Vector2) -> float:
+	var best := 100.0
+	for r in roads.get(cell(p), []):
+		var q := Geometry2D.get_closest_point_to_segment(p,r[0],r[1])
+		best = minf(best,p.distance_to(q)-r[2])
+	return best
+
+func setup(root: Node3D, streets: Array):
+	parent = root
+	for street in streets:
+		var pts: PackedVector2Array = street.pts
+		for i in range(1,pts.size()):
+			var a := pts[i-1]
+			var b := pts[i]
+			var lo := cell(a.min(b)-Vector2.ONE*24)
+			var hi := cell(a.max(b)+Vector2.ONE*24)
+			var entry := [a,b,street.width*.5]
+			for x in range(lo.x,hi.x+1):
+				for z in range(lo.y,hi.y+1):
+					var k := Vector2i(x,z)
+					if not roads.has(k): roads[k] = []
+					roads[k].append(entry)
+	for street in streets:
+		if street.width < 10: continue
+		var pts: PackedVector2Array = street.pts
+		for i in range(1,pts.size()):
+			var d := pts[i]-pts[i-1]
+			var count := ceili(d.length()/1.5)
+			if count == 0: continue
+			for side in [-1,1]:
+				var out := d.normalized().orthogonal()*float(side)
+				for j in count:
+					var p: Vector2 = pts[i-1]+d*((j+.5)/count)+out*(street.width*.5+.22)
+					if clearance(p)<.15 or clearance(p+out*1.4)<1.42: continue
+					if j%3 == 0: candidates.append([p+out*.99,out])
+					orient(p,out)
+					var w := d.length()/count
+					box(0,.06,0,w-.015,.12,.32,"736c63")
+					box(0,.048,.97,w-.018,.096,1.57,"5f5951" if j%2 else "655f57")
+
+func orient(p: Vector2, n: Vector2):
+	frame = Transform3D(Basis(Vector3.UP,atan2(n.x,n.y)), Vector3(p.x,0,p.y))
+
+func box(x,y,z,w,h,d,color,tilt=0.0):
+	var t := frame * Transform3D(Basis(Vector3.RIGHT,tilt)*Basis.from_scale(Vector3(w,h,d)),Vector3(x,y,z))
+	var k := cell(Vector2(t.origin.x,t.origin.z))
+	if not blocks.has(k): blocks[k] = []
+	blocks[k].append([t,Color(color)])
+
+func branch(t: Transform3D):
+	var k := cell(Vector2(t.origin.x,t.origin.z))
+	if not blocks.has(k): blocks[k] = []
+	blocks[k].append([t,Color("514033")])
+
+# Local X crosses the shopfront, +Z points toward the sidewalk.
+func profile(a: Vector2,b: Vector2,depth: float,thick: float,color: String):
+	var run := b-a
+	var center := (a+b)*.5
+	var saved := frame
+	frame = frame.translated_local(Vector3(center.x,center.y,depth)).rotated_local(Vector3.BACK,run.angle())
+	box(0,0,0,run.length()+.04,thick,.24,color)
+	frame = saved
+
+func roofline(w: float,h: float,kind: int,paint: String):
+	var stone := "dfcfb1"
+	var radius := w*.46
+	match kind:
+		0: # Shaded roof terrace under a timber pergola
+			for side in [-1,1]:
+				box(side*w*.4,h+.87,-.19,.15,1.78,.16,"534035")
+			box(0,h+1.74,-.25,w,.18,1.22,"473b32")
+			box(0,h+.36,.06,w,.68,.21,paint)
+			for j in 7:
+				box((j-3)*w*.132,h+.63,.16,w*.127,.38,.33,"48582a" if j%2 else "62783c")
+		1,2: # Pediment and its stepped mouldings
+			var rise := minf(1.75,w*.24)
+			for j in 12:
+				var strip := rise/12
+				box(0,h+(j+.5)*strip,.04,w*(1.-(j+.5)/12.),strip+.01,.24,"c7a273")
+			for side in [-1,1]:
+				profile(Vector2(side*w*.5,h),Vector2(0,h+rise),.21,.19,stone)
+			box(0,h+.14,.23,w,.15,.41,stone)
+			for j in 4: box(0,h+.42+j*.1,.19,w*.19,.06,.07,"504236")
+		3: # Curved parapet
+			for j in 16:
+				var t := (j+.5)/16.
+				box((t-.5)*radius*2,h+.48*sin(PI*t),.05,radius*.125+.01,.96*sin(PI*t),.23,stone)
+				profile(Vector2(radius*(j/8.-1.),h+sin(PI*j/16.)),Vector2(radius*((j+1)/8.-1.),h+sin(PI*(j+1)/16.)),.17,.12,paint)
+		4:
+			for level in 3:
+				box(0,h+level*.25,.03,w*(1.-level*.23),.31,.37,stone)
+			box(0,h+.49,.24,w*.41,.13,.07,paint)
+
+func shop_display(x: float,w: float,kind: int,seed_id: int):
+	# Projection depth is limited to the width of the display case.
+	var wood := "704229"
+	if kind in [0,4,5]:
+		box(x,1.02,.51,w*.275,.08,.27,wood)
+		for k in [-1,1]:
+			box(x+k*w*.084,.84,.51,.048,.35,.06,"281e18")
+			box(x+k*w*.076,1.08,.51,.21,.023,.15,"bcb599")
+			box(x+k*w*.076,1.15,.51,.099,.12,.1,"f3d9b5")
+		if kind==4:
+			for j in 5: box(x+(j-2)*w*.047,1.38,.46,.13,.09+.06*(j%2),.14,"51662b")
+	elif kind==1:
+		for j in 3:
+			box(x,.89+j*.37,.495,w*.286,.04,.2,wood)
+			for k in 5:
+				box(x+(k-2)*w*.053,1.+j*.37,.48,w*.042,.13,.14,"e6ad62" if (j+k)%2 else "ad602d")
+	elif kind==2:
+		box(x,2.29,.48,.04,.66,.07,wood)
+		box(x,1.99,.46,w*.27,.035,.08,wood)
+		for k in 6:
+			box(x+(k-2.5)*w*.044,1.52+.05*(k%2),.47,w*.041,.93-.1*(k%2),.065,PAINT[(seed_id+k)%6])
+
+func roof_terrace(poly: PackedVector2Array,h: float,id: int,center: Vector2):
+	var pick := absi(hash(id+97))%6
+	if pick>3 or h<7. or not Geometry2D.is_point_in_polygon(center,poly): return
+	var clearance_m := 6.
+	var longest := Vector2.ZERO
+	for i in poly.size():
+		var edge := poly[i]-poly[i-1]
+		if edge.length_squared()>longest.length_squared(): longest = edge
+		clearance_m = minf(clearance_m,center.distance_to(Geometry2D.get_closest_point_to_segment(center,poly[i-1],poly[i])))
+	if clearance_m<1.65: return
+	orient(center,longest.normalized().orthogonal())
+	var w := clearance_m*1.36
+	var ht := 1.85+.31*pick
+	box(0,h+ht*.5,0,w,ht,w*.7,"978472" if pick%2 else "c1b49a")
+	box(0,h+ht,0,w+.32,.2,w*.7+.33,"595348")
+	for j in [-1,1]:
+		box(0,h+ht*.54,j*w*.354,w*.72,.85,.055,"2b3938")
+		for k in [-1,0,1]: box(k*w*.2,h+ht*.54,j*w*.363,.06,.9,.09,"807763")
+	if pick==2:
+		box(0,h+ht+.94,0,.04,1.88,.04,"343a3a")
+		for k in 3: box(0,h+ht+1.3+.23*k,0,1.-k*.15,.034,.04,"464540")
+
+func facade(poly: PackedVector2Array, height: float, id: int):
+	var bounds := Rect2(poly[0],Vector2.ZERO)
+	for pt in poly: bounds = bounds.expand(pt)
+	var lo := cell(bounds.position-Vector2.ONE*3)
+	var hi := cell(bounds.end+Vector2.ONE*3)
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			var key := Vector2i(x,z)
+			if not lots.has(key): lots[key] = []
+			lots[key].append(poly)
+	var sign_n := -1.0 if Geometry2D.is_polygon_clockwise(poly) else 1.0
+	for i in poly.size():
+		var edge := poly[i]-poly[i-1]
+		var width := edge.length()
+		if width < 3.2: continue
+		var n := edge.normalized().orthogonal()*sign_n
+		var mid := poly[i-1]+edge*.5
+		var gap := clearance(mid)
+		if gap < .25 or gap > 15 or clearance(mid+n*1.5)>gap-.65: continue
+		var bays := maxi(1,roundi(width/6.4))
+		var w := width/bays
+		for b in bays:
+			var p := poly[i-1]+edge*((b+.5)/bays)
+			if clearance(p)<.4: continue
+			orient(p,n)
+			var seed_id := absi(hash(Vector2i(id,i*100+b)))
+			var variant := seed_id%6
+			var paint: String = PAINT[(variant+absi(hash(id+73))%6)%6]
+			var kind := absi(hash(Vector2i(id+41,b)))%7
+			if id in [950001,950002,950003]: kind = [2,3,0][id-950001]
+			var style := absi(hash(id+b*71))%5
+			var web_front := height>=6. and gap>1.12 and w>3.7
+			if web_front:
+				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else seed_id)
+			else:
+				if height<23. and w>3.9:
+					roofline(w,height,kind,paint)
+				# Narrow lots get louvred side panels, wider lots a deep tiled canopy.
+				if kind==5 and gap>1.1:
+					for row in range(1,mini(5,int(height/3.4))):
+						var y := row*3.4+1.72
+						for side in [-1,1]:
+							box(w*.365*side,y,.24,w*.16,2.14,.23,"31443c")
+							for slat in 8:
+								box(w*.365*side,y-.86+slat*.245,.39,w*.16,.085,.13,"647264",.33)
+				if kind==6 and gap>1.5:
+					for floor_id in range(1,mini(4,int(height/3.4))):
+						box(0,3.4*floor_id+.19,.55,w,.12,1.18,"8a432c",.31)
+						box(0,3.4*floor_id,1.08,w,.16,.12,"533926")
+				if kind==4 and height>8.:
+					for j in 4:
+						box(-w*.4+j*.15,height*.5,.22,.075,height,.42,"876a4a")
+				if id==950002: style = 2
+				if kind==0 and gap>1.3:
+					for floor_id in range(1,int(height/3.4)):
+						var base_y := floor_id*3.4
+						box(0,base_y+2.97,.46,w,.16,.95,"624631")
+						for edge_x in [-.41,.41]:
+							box(edge_x*w,base_y+1.78,.34,.23,2.35,.7,"7b563a")
+				elif kind==4 and gap>1.:
+					for floor_id in range(1,int(height/3.4)):
+						var base_y := floor_id*3.4
+						box(.21*w,base_y+1.92,.26,w*.37,1.84,.46,"233a3c")
+						for bar in [-1,0,1]:
+							box((.21+bar*.18)*w,base_y+1.92,.51,.08,1.93,.11,"b4a287")
+						box(.21*w,base_y+2.92,.31,w*.42,.15,.72,"e6d4ba")
+				if style == 0:
+					for x in [-.42,-.22,0.,.22,.42]:
+						box(x*w,height*.5,.18,.14,height,.34,"7a6552")
+				elif style == 1 and kind>4:
+					for j in 7:
+						box((j-3)*w/7,height+.37,.12,.12,.8,.18,"c4ae91")
+					box(0,height+.79,.12,w,.1,.21,"eee1c9")
+				elif style == 2:
+					box(0,height+.09,.28,w,.13,1.04,"873f2a",.35)
+					box(0,height-.12,.76,w,.14,.12,"633728")
+				elif style == 3 and kind>4:
+					box(0,height+.47,0,w,.98,.3,"746456")
+					box(0,height+.99,0,w,.15,.58,"e1ccab")
+				# Recessed timber bays and folding shutters on selected frontages.
+				if gap>1.2 and kind in [1,3,6] and w>4.:
+					var timber := "425a4c" if variant%2 else "684431"
+					for row in range(1,mini(4,int(height/3.4))):
+						var sill := row*3.4+.57
+						for side in [-1,1]:
+							var center: float = side*w*.25
+							box(center,sill+1.,.094,w*.29,2.07,.16,Color(.19,.26,.28,.5))
+							box(center,sill+1.56,.2,w*.3,.064,.1,timber)
+							box(center,sill+1.,.2,.063,2.09,.1,timber)
+							box(center,sill,.2,w*.42,.12,.43,"cebfa4")
+							for hinge in [-1,1]:
+								box(center+w*.18*hinge,sill+1.,.22,w*.072,2.04,.19,timber)
+			# Shadowed vestibule behind projecting display windows.
+			var bronze := "a87c46" if variant%2 else "533c2c"
+			box(0,1.38,.05,w-.2,2.76,.095,"171d1c")
+			box(0,1.27,.11,w*.265,2.44,.055,"23312f")
+			box(0,.15,.29,w*.31,.15,.54,"746a5e")
+			for side in [-1,1]:
+				var x: float = side*w*.307
+				box(side*.14*w,1.4,.19,.095,2.74,.36,bronze)
+				box(side*.034,1.24,.185,.02,.54,.066,"bc955f")
+				box(x,.4,.23,w*.31,.65,.44,paint)
+				box(x,.74,.245,w*.31,.052,.48,bronze)
+				box(x,1.76,.4,w*.3,1.97,.035,Color(.19,.26,.28,.22+variant*.08))
+				box(x,2.54,.42,w*.31,.066,.09,bronze)
+				box(x,2.69,.23,w*.31,.09,.48,"e6c08a")
+				for bar in [-1,0,1]:
+					box(x+bar*.146*w,1.72,.426,.046,2,.065,bronze)
+				if clearance(p)>.82: shop_display(x,w,variant,seed_id)
+				if variant in [0,4,5]:
+					for k in 3:
+						box(x+(k-1)*w*.089,2.36,.46,.018,.58,.018,"382418")
+						box(x+(k-1)*w*.089,2.05,.46,.17,.13,.11,"d59852")
+				elif variant==3:
+					for shelf in [1.04,1.53,2.02]:
+						box(x,shelf,.46,w*.28,.04,.08,bronze)
+						for k in 8:
+							var book_h := .19+.15*absf(sin(seed_id+k+shelf))
+							box(x+(k-3.5)*w*.032,shelf+book_h*.5,.45,w*.027,book_h,.05,PAINT[(seed_id+k)%6])
+			if style in [0,3]:
+				box(0,2.83,.43,w,.11,.91,"262d2b")
+			elif clearance(p)>1.25:
+				box(w*.4,3.63,.66,.055,.055,1.18,"302c24")
+				box(w*.4,3.12,.86,.145,.82,.71,paint)
+				box(w*.4,3.44,.86,.16,.035,.73,"d6b885")
+			box(0,3.18,.15,w-.06,.73,.29,paint)
+			box(0,3.59,.19,w,.11,.44,"ead7ad")
+			box(0,height,.1,w,.28,.38,"dfc99d")
+			for side in [-1,1]:
+				box(side*(w*.5-.14),height*.5,.07,.24,height,.16,"baaa91" if style else "484942")
+			if gap>1.6 and clearance(p+n*1.32)>.1 and (variant==0 or kind==2):
+				# Cantilevered cafe awning, brass piping and narrow wooden soffit.
+				var canvas := "265549" if variant==0 else "89462e"
+				box(0,2.69,.85,w,.105,1.41,canvas,.19)
+				box(0,2.48,1.53,w,.23,.083,canvas)
+				box(0,2.4,1.58,w,.034,.03,"e9cc91")
+				for side in [-1,1]:
+					box(w*.42*side,2.37,.9,.053,.055,1.38,bronze,-.29)
+			elif style not in [0,3] and clearance(p)>1.4 and clearance(p+n*1.32)>.1:
+				for stripe in 9:
+					var cloth: String = "e5cd9f" if variant%2 and stripe%2 else paint
+					box((stripe-4)*w/9,2.66,.72,w/9,.075,1.23,cloth,.28)
+					box((stripe-4)*w/9,2.41,1.30,w/9,.18,.06,cloth)
+			var label := Label3D.new()
+			var names := ["MỘC • COFFEE","BÁNH MÌ 36","GẤM PHỐ","SÁCH CŨ","SEN TÂY HỒ","BÚN CHẢ"]
+			var local_names := ["HỒNG VÂN","BẾP NHỎ","TƠ TẰM","THƯ QUÁN","HƯƠNG SEN","BÚN THANG"]
+			label.text = [SHOPS,names,local_names][(seed_id%13)/5][variant]
+			label.font_size = 78
+			label.pixel_size = minf(.006,w/700)
+			label.modulate = Color("ffe6b0")
+			label.outline_size = 2
+			label.transform = frame.translated_local(Vector3(0,3.18,.31))
+			label.visibility_range_end = 48
+			label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			label.double_sided = false
+			parent.add_child(label)
+			if web_front: continue
+			for level in range(1,mini(5,int(height/3.4))):
+				var y := 3.4*level+.38
+				box(0,y,.12,w,.14,.33,"eadabe")
+				if kind in [1,2,3] and gap>1.2 and (kind!=3 or level>1) and (kind==1 or level%2==0):
+					# Loggia with paired arches and projecting keystones.
+					var radius := w*.229
+					for side in [-1,1]:
+						var cx: float = side*w*.25
+						for seg in 9:
+							var a := PI*seg/9.
+							var b2 := PI*(seg+1)/9.
+							profile(Vector2(cx+cos(a)*radius,y+1.96+sin(a)*.8),Vector2(cx+cos(b2)*radius,y+1.96+sin(b2)*.8),.87,.16,"c5b394")
+						box(cx,y+2.74,.91,.24,.34,.31,"efe0c7")
+					for j in [-1,0,1]:
+						box(j*w*.48,y+.98,.87,.16,1.96,.18,"c9b897")
+						box(j*w*.48,y+1.94,.87,.29,.15,.3,"f0dab7")
+					box(0,y+2.96,.51,w,.19,1.05,"cfbfa2")
+				elif style == 0 or (level+variant)%3 == 0 or gap<1.15: continue
+				box(0,y,.5,w-.34,.16,1.04,"cfb997")
+				for dy in [.25,.95]:
+					box(0,y+dy,1,w-.36,.055,.065,"263630")
+				for j in 13:
+					box((j-6)*(w-.42)/12,y+.57,1,.035,.93,.04,"30423a")
+				for side in [-1,1]:
+					box(side*(w*.5-.23),y+.95,.53,.055,.055,.97,"263630")
+				if (seed_id+level)%4 != 0:
+					var px := w*.24*(1 if (seed_id+level)%2 else -1)
+					box(px,y+.24,.83,1.08,.31,.37,"914c33")
+					box(px,y+.38,.83,1.16,.067,.42,"b86d48")
+					for sprig in 5:
+						var drop := .18+.29*absf(sin(seed_id+sprig*2.+level))
+						box(px+(sprig-2)*.22,y+.56-drop*.5,1.085,.245,drop,.21,"43633a" if sprig%2 else "748346",.17)
+
+func available(p: Vector2) -> bool:
+	if clearance(p)<.65 or Geometry2D.is_point_in_polygon(p,parent.lake_polygon): return false
+	for poly in lots.get(cell(p),[]):
+		if Geometry2D.is_point_in_polygon(p,poly): return false
+	for a in occupied:
+		if p.distance_squared_to(a)<2.25: return false
+	return true
+
+func dress(trees: Array[Vector3]):
+	for tree in trees: occupied.append(Vector2(tree.x,tree.z))
+	var placed: Array[Vector2] = []
+	for candidate in candidates:
+		var p: Vector2 = candidate[0]
+		var n: Vector2 = candidate[1]
+		var dx := n.orthogonal()
+		if not available(p) or not available(p+dx) or not available(p-dx) or not available(p+n*.58): continue
+		var near := false
+		for q in placed:
+			if q.distance_squared_to(p)<17:
+				near = true
+				break
+		if near: continue
+		placed.append(p)
+		orient(p,n)
+		var kind := absi(hash(Vector2i(p)))%7
+		var room := available(p+n*1.8)
+		if room:
+			for tree in trees:
+				if Vector2(tree.x,tree.z).distance_squared_to(p)<49:
+					room = false
+					break
+		if room and kind<6:
+			trees.append(Vector3(p.x,0,p.y))
+			box(0,.14,0,1.32,.1,1.28,"362d24")
+			for side in [-1,1]:
+				box(side*.68,.18,0,.09,.16,1.42,"958979")
+				box(0,.18,side*.68,1.42,.16,.09,"958979")
+		elif kind==1 or kind==5:
+			for side in [-1,1]:
+				box(side*.69,.34,0,.095,.55,.48,"26312e")
+				box(side*.69,.68,.24,.08,.77,.08,"26312e")
+			for i in 4:
+				box(0,.6,i*.13-.2,1.77,.075,.11,"975631")
+				box(0,.72+i*.11,.22,1.77,.085,.055,"b87849")
+		else:
+			box(0,.32,0,2.05,.51,.78,"8b7863")
+			box(0,.58,0,2.13,.1,.83,"cfb896")
+			for i in 7:
+				var h := .25+.22*sin(i*7+p.x)
+				var rot := Basis(Vector3.UP,i*2.4)
+				var scale := Basis.from_scale(Vector3(.24,.18+h*.17,.24))
+				shrubs.append(frame*Transform3D(rot*scale,Vector3((i-3)*.27,.62+h*.35,0)))
+				if kind%2: box((i-3)*.275,.63+h,-.14,.16,.1,.16,"d15865" if kind==3 else "efa540")
+	lots.clear()
+	candidates.clear()
+	occupied.clear()
+	print("Street gardens and benches: ",placed.size())
+
+func plant_shrubs(mesh: QuadMesh):
+	if shrubs.is_empty(): return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = shrubs.size()
+	for i in shrubs.size():
+		mm.set_instance_transform(i,shrubs[i])
+		mm.set_instance_color(i,Color(.14,.27,.07))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	shrubs.clear()
+
+func finish():
+	parent.building_shader_mats.append(heritage.facade)
+	var mesh := BoxMesh.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/street_finish.gdshader")
+	mat.set_shader_parameter("stone",load("res://assets/pbr/concrete_pavement_02_diff.jpg"))
+	mat.set_shader_parameter("grain",load("res://assets/pbr/plastered_wall_02_diff.jpg"))
+	parent.building_shader_mats.append(mat)
+	mesh.material = mat
+	var total := 0
+	for items in blocks.values():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = items.size()
+		total += items.size()
+		for i in items.size():
+			mm.set_instance_transform(i,items[i][0])
+			mm.set_instance_color(i,items[i][1].srgb_to_linear())
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = 120
+		parent.add_child(node)
+		node.add_to_group("street_detail")
+	print("Street details: ", total)
+	blocks.clear()
+	roads.clear()
+
+

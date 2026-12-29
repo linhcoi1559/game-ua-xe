@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111512">
+    <meta name="description" content="Game lái xe 3D vòng quanh Hồ Gươm, Tràng Tiền và Nhà hát Lớn Hà Nội.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./favicon.ico" sizes="any">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <title>Vòng Phố — Hà Nội</title>
+  </head>
+  <body>
+    <main id="app" aria-label="Vòng Phố">
+      <div id="world" aria-hidden="true"><div id="nitro-flare"></div></div>
+      <div class="scene-shade" aria-hidden="true"></div>
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Vòng Phố, về vạch xuất phát"><i class="brand-mark" aria-hidden="true"></i><span>VÒNG<span class="brand-space"> </span>PHỐ</span></a>
+        <span class="brand-city">HÀ NỘI, VIỆT NAM</span>
+        <nav class="modes" aria-label="Chế độ chơi">
+          <button data-mode="free" aria-pressed="true">Lái tự do</button>
+          <button data-mode="trial" aria-pressed="false">Tính giờ</button>
+          <button data-mode="race" aria-pressed="false">Đua AI</button>
+          <button data-mode="speed" aria-pressed="false">Thử tốc độ</button>
+        </nav>
+        <div class="utilities">
+          <button id="garage-btn" class="pill-btn" type="button" title="Garage & Độ xe (G)">Garage · <span id="wallet-chip">120M</span></button>
+          <button id="missions-btn" class="pill-btn" type="button" title="Nhiệm vụ sự nghiệp">Nhiệm vụ</button>
+          <button id="audio" class="icon-button" aria-label="Bật âm thanh" title="Âm thanh (M)"></button>
+          <button id="menu" class="icon-button" aria-label="Tạm dừng và cài đặt" title="Tạm dừng (Esc)"></button>
+        </div>
+      </header>
+
+      <div class="view">
+        <section id="intro" class="intro">
+          <div class="route-kicker"><span></span> HÀ NỘI, VIỆT NAM</div>
+          <h1 id="intro-title">Vòng Hồ Gươm</h1>
+          <p id="intro-copy">Qua những hàng cây ven hồ, xuống phố Tràng Tiền và vòng trước Nhà hát Lớn.</p>
+          <div class="route-picker" id="route-picker" role="group" aria-label="Chọn tuyến đường">
+            <button type="button" data-route="hoankiem" aria-pressed="true">Vòng Hồ Gươm</button>
+            <button type="button" data-route="westlake" aria-pressed="false">Hồ Tây · Thanh Niên</button>
+          </div>
+          <button class="primary" id="start" disabled><span class="play" aria-hidden="true"></span><span id="start-label">Đang dựng cảnh 3D</span></button><span id="start-key" class="start-key"><kbd>W</kbd> để vào đường đua</span>
+          <nav id="street-starts" class="street-starts" aria-label="Điểm bắt đầu lái">
+            <a href="?pho=ly-thai-to">Tượng đài Lý Thái Tổ</a>
+            <a href="?pho=trang-tien">Lái từ Tràng Tiền</a>
+            <a href="?pho=hai-ba-trung">Lái từ Hai Bà Trưng</a>
+            <a href="?pho=dinh-tien-hoang">Lái từ Đinh Tiên Hoàng</a>
+          </nav>
+        </section>
+        <div id="notice" class="notice" aria-live="polite" hidden></div>
+        <div id="location" class="location">
+          <span class="live-dot"></span>
+          <div><strong id="street">Lê Thái Tổ</strong><small id="landmark">Bờ tây Hồ Gươm</small></div>
+        </div>
+        <div class="conditions">
+          <button id="weather" aria-label="Đổi thời tiết" title="Đổi thời tiết (T)"><span aria-hidden="true">☀</span> <span id="weather-label">Hoàng hôn</span></button>
+          <button id="camera" aria-label="Đổi góc nhìn" title="Đổi góc nhìn (C)"><span id="camera-icon" aria-hidden="true"></span> <span id="camera-label">Chase</span></button>
+        </div>
+      </div>
+
+      <section class="instrument map-panel" aria-label="Bản đồ đường đua">
+        <div class="instrument-label"><strong id="track-name">ĐƯỜNG ĐUA</strong><span id="track-length"></span></div>
+        <canvas id="minimap" width="414" height="248" aria-label="Hồ Gươm và vị trí xe"></canvas>
+        <div class="map-caption"><span><i></i> <span id="map-caption">Hồ Hoàn Kiếm</span></span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+      </section>
+      <section class="instrument dash" aria-label="Thông số xe">
+        <div class="instrument-label"><strong id="car-name">CORSA 6S</strong><span id="surface">ĐƯỜNG KHÔ</span></div>
+        <div class="dash-reading"><div id="gear" class="gear">N</div><output id="speed" aria-label="Tốc độ">000</output><span>KM/H</span></div>
+        <div class="rpm" id="rpm" aria-hidden="true"></div>
+        <div class="dash-caption"><span id="dash-label">QUÃNG ĐƯỜNG</span><output id="dash-value">0,00 km</output></div>
+      </section>
+      <div class="boost-status" id="boost-status"><span id="nitro-label">NITRO</span><meter id="nitro" min="0" max="5" value="5" aria-label="Nitro còn lại"></meter></div>
+
+      <div class="touch-controls" aria-label="Điều khiển cảm ứng">
+        <div><button data-key="ArrowLeft" aria-label="Rẽ trái">‹</button><button data-key="ArrowRight" aria-label="Rẽ phải">›</button><button data-shift="-1" aria-label="Về số">−</button><button data-shift="1" aria-label="Lên số">+</button></div>
+        <div><button data-key="Shift" aria-label="Nitro">N₂O</button><button data-key="ArrowDown" aria-label="Phanh">PHANH</button><button data-key="ArrowUp" aria-label="Ga">GA</button></div>
+      </div>
+
+      <div id="photo-bar" class="photo-bar" hidden>
+        <span id="photo-status">CHỤP ẢNH SIÊU THỰC · 0/24 mẫu Bokeh</span>
+        <button type="button" id="photo-save" class="primary">Lưu ảnh PNG</button>
+        <button type="button" id="photo-exit">Quay lại lái (P)</button>
+      </div>
+
+      <footer class="keybar" aria-label="Phím điều khiển">
+        <span><kbd>W</kbd><kbd>S</kbd> Ga/phanh</span><span><kbd>A</kbd><kbd>D</kbd> Lái</span><span><kbd>SPACE</kbd> Phanh 4 bánh</span><span><kbd>C</kbd> Camera</span><span class="glance-keys"><kbd>Q</kbd><kbd>E</kbd> Nhìn</span><span class="shift-keys"><kbd>Z</kbd><kbd>X</kbd> Số</span><span><kbd>SHIFT</kbd> Nitro</span><span><kbd>P</kbd> Chụp ảnh</span><span><kbd>R</kbd> Reset</span><span><kbd>ESC</kbd> Menu</span>
+      </footer>
+
+      <dialog id="settings" aria-labelledby="dialog-title">
+        <div class="dialog-top"><h2 id="dialog-title">Tạm dừng</h2><button class="icon-button" id="close-settings" aria-label="Đóng">×</button></div>
+        <p id="dialog-copy"></p>
+        <div class="setting"><label for="vehicle">Xe</label><select id="vehicle"><option value="0">Corsa 6S</option><option value="1">Falco R</option><option value="2">Strale 82</option></select></div>
+        <div class="setting"><label for="paint-color">Màu sơn</label><select id="paint-color"><option value="default">Mặc định theo xe</option><option value="#9e1508">Đỏ Vermilion</option><option value="#e5980e">Vàng Giallo</option><option value="#164a8a">Xanh Riviera</option><option value="#0e5148">Xanh Alpine</option><option value="#626a76">Bạc Titanium</option><option value="#14181f">Đen Midnight</option><option value="#dcd9d2">Trắng Porcelain</option><option value="#651020">Đỏ rượu Barolo</option></select></div>
+        <div class="setting"><label for="paint-finish">Kiểu sơn</label><select id="paint-finish"><option value="0">Bóng gương (Gloss)</option><option value="2">Ánh ngọc trai (Nacre)</option><option value="1">Mờ thể thao (Satin)</option></select></div>
+        <div class="setting"><label for="transmission">Hộp số</label><select id="transmission"><option value="auto">Tự động</option><option value="manual">Số tay · Z / X</option></select></div>
+        <div class="setting"><label for="speed-limit">Giới hạn tốc độ</label><select id="speed-limit"><option value="unlimited">Bỏ giới hạn (650+ km/h)</option><option value="limited">Chuẩn 399 km/h</option></select></div>
+        <div class="setting"><label for="fx-level">Hiệu ứng đồ họa</label><select id="fx-level"><option value="3">Ultra (SSR + Mipmap Bloom + AgX)</option><option value="2">Full Hiệu Ứng (Cinematic)</option><option value="1">Nguyên bản Strada</option><option value="0">Nhẹ (Tối ưu FPS)</option></select></div>
+        <div class="setting"><label for="camera-shake">Rung góc sau xe</label><select id="camera-shake"><option value="off">Tắt hẳn</option><option value="light">Nhẹ</option><option value="normal">Bình thường</option></select></div>
+        <div class="setting"><label for="climate">Thời tiết</label><select id="climate"><option value="0">Hoàng hôn</option><option value="1">Trời mưa</option><option value="2">Đêm phố</option><option value="3">Ban ngày</option></select></div>
+        <div class="setting custom-glb-row">
+          <label for="custom-landmark">Model 3D (.glb)</label>
+          <div class="custom-glb-controls">
+            <select id="custom-landmark">
+              <option value="ly-thai-to">Tượng đài Lý Thái Tổ</option>
+              <option value="nha-bat-giac">Nhà Bát Giác</option>
+              <option value="nha-hat-lon">Nhà hát Lớn</option>
+            </select>
+            <label class="glb-upload-btn" for="custom-glb-file">Nạp .GLB</label>
+            <input id="custom-glb-file" type="file" accept=".glb,.gltf" hidden>
+            <button type="button" id="custom-glb-reset" class="glb-reset-btn" title="Khôi phục mô hình mặc định">↺</button>
+          </div>
+        </div>
+        <p id="custom-glb-status" class="custom-glb-status" hidden></p>
+        <div class="setting" id="desktop-data-row" hidden>
+          <label>Bản PC Desktop</label>
+          <button type="button" id="open-data-dir" class="glb-upload-btn">Mở thư mục Save / Mod</button>
+        </div>
+        <p class="photo-credits"><a href="./facades/nguon-anh.html" target="_blank" rel="noopener">Nguồn ảnh mặt tiền</a></p>
+        <div class="dialog-actions"><button id="restart">Về vạch xuất phát</button><button id="resume" class="primary">Tiếp tục</button></div>
+      </dialog>
+
+      <dialog id="garage-dialog" class="career-dialog" aria-labelledby="garage-title">
+        <div class="dialog-top">
+          <h2 id="garage-title">Garage &amp; Độ xe</h2>
+          <div class="dialog-wallet" id="garage-wallet">120M VNĐ</div>
+          <button class="icon-button" id="close-garage" aria-label="Đóng">×</button>
+        </div>
+        <p class="dialog-sub">Nâng cấp động cơ, Turbo, phanh ABS và lốp bám đường — áp dụng trực tiếp vào vật lý xe.</p>
+        <div class="garage-section">
+          <h3>Bộ sưu tập xe</h3>
+          <div class="garage-cars" id="garage-cars"></div>
+        </div>
+        <div class="garage-section">
+          <h3>Nâng cấp hiệu năng</h3>
+          <div class="garage-upgrades" id="garage-upgrades"></div>
+        </div>
+        <div class="garage-section plate-row">
+          <label for="plate-input">Biển số 3D</label>
+          <input id="plate-input" type="text" maxlength="12" value="30A-888.88" placeholder="30A-888.88">
+          <button type="button" id="plate-save" class="primary">Đổi biển</button>
+        </div>
+      </dialog>
+
+      <dialog id="missions-dialog" class="career-dialog" aria-labelledby="missions-title">
+        <div class="dialog-top">
+          <h2 id="missions-title">Nhiệm vụ Hà Nội</h2>
+          <div class="dialog-wallet" id="missions-wallet">120M VNĐ</div>
+          <button class="icon-button" id="close-missions" aria-label="Đóng">×</button>
+        </div>
+        <p class="dialog-sub">Hoàn thành các thử thách để nhận thưởng VNĐ mở khóa siêu xe và nâng cấp.</p>
+        <div class="missions-list" id="missions-list"></div>
+      </dialog>
+
+      <div id="error" class="error" role="alert" hidden>Không tải được cảnh 3D. Hãy tải lại trang và kiểm tra trình duyệt có hỗ trợ WebGL 2.</div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+

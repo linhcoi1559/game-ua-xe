@@ -1,0 +1,17 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+release/
+release-desktop/
+release-native/
+
+# Godot engine binary & local import cache (source + play/ ready-to-run bundle are committed!)
+tools/godot/
+godot-native/.godot/
+
+# Temporary root debug logs, screenshots, and comparison HTML files
+/*.log
+/*.png
+/*-compare.html
+/*-benchmarks.txt
+vite.log

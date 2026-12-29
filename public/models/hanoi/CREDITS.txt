@@ -1,0 +1,19 @@
+Hanoi & Hồ Gươm 3D Architectural Assets Attribution
+===================================================
+
+1. Hanoi Old Quarter Modular 3D Models (pole-and-cables.glb)
+   Source: https://vinish.dev/free-3d-models/hanoi-old-quarter
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+   Changes: Loaded at runtime with concrete display base plinths hidden so models sit directly on Hanoi sidewalks.
+
+2. Hồ Hoàn Kiếm 3D Architectural Landmarks (UBND Thành phố Hà Nội, Nhà Thờ Lớn Hà Nội)
+   Source: https://github.com/0xk2/hoankiem-092026
+   License: MIT License
+
+3. Hồ Gươm & Phố Cổ Street Structures (Curved Vietnamese Temple Roofs, Đài Nghiên, Tháp Bút, Parked Motorbikes, Trà Đá Stalls, Đòn Gánh, Cụ Rùa, Shophouse Shutters & Blade Signs)
+   Source: https://github.com/code-vagabond/hoguom-crossing
+
+4. Real Measured Hoàn Kiếm Building Heights & Storefront Registry (src/hanoi-known.json)
+   Sources:
+   - OpenStreetMap Overpass API (© OpenStreetMap contributors, ODbL)
+   - https://github.com/hungv76/Hanoi-LOD1-Buildings (OSM + Microsoft/GBA ML-derived Hanoi building heights)

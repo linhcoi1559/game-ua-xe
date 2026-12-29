@@ -1,0 +1,50 @@
+shader_type spatial;
+uniform sampler2D stone : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic;
+uniform float night_glow = .12;
+varying vec3 world;
+varying vec3 local_view;
+varying vec3 axis;
+
+void vertex(){
+	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	axis=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+	local_view=transpose(mat3(normalize(MODEL_MATRIX[0].xyz),normalize(MODEL_MATRIX[1].xyz),normalize(MODEL_MATRIX[2].xyz)))*(CAMERA_POSITION_WORLD-world);
+}
+void fragment(){
+	vec2 uv=abs(axis.y)>.7?world.xz:vec2(dot(world.xz,vec2(axis.z,-axis.x)),world.y);
+	vec3 surface=texture(grain,uv*.53).rgb;
+	vec3 slab=texture(stone,uv*.32).rgb;
+	ALBEDO=COLOR.rgb*(world.y<.14?(.5+slab*1.62):(.68+.81*surface));
+	// Ground contact, weather streaks and recessed edges on plaster.
+	float runoff=texture(grain,uv*vec2(1.28,.125)).r;
+	ALBEDO*=mix(.61,1.,smoothstep(.13,.79,world.y+runoff*.28))+.12*runoff;
+	if(abs(axis.y)<.7 && world.y>3.6){
+		ALBEDO*=.74+.28*smoothstep(.0,.45,3.4-mod(world.y-.36,3.4));
+	}
+	ROUGHNESS=.69+.25*surface.r;
+	if(COLOR.a<.75){
+		// Ray-box intersection for a recessed room behind each shop window.
+		vec3 origin=vec3(UV.x,1.-UV.y,0.);
+		vec3 ray=vec3(-local_view.xy,max(.02,abs(local_view.z))*.82);
+		vec3 t=(step(vec3(0.),ray)-origin)/(ray+vec3(.00001));
+		float depth=min(t.z,min(t.x,t.y));
+		vec3 hit=clamp(origin+ray*depth,0.,1.);
+		vec2 wall=vec2(t.x<t.z?hit.z:hit.x,hit.y);
+		float panel=step(.07,fract(wall.x*4.));
+		float shelf=step(.12,fract(wall.y*5.));
+		float style=round((COLOR.a-.22)/.08);
+		float lamp=exp(-7.*distance(vec2(.5,.8),wall));
+		vec3 tone=mix(vec3(1.,.49,.17),vec3(.65,.78,.86),step(1.5,style)*step(style,3.5));
+		float display=panel*shelf*(.36+.45*lamp);
+		if(t.y<=depth+.00001){
+			display=hit.y>.5?.24+.67*step(.83,fract(hit.z*3.)):.12;
+		}
+		ALBEDO=vec3(.009,.022,.028)+vec3(.028,.047,.062)*(1.-UV.y);
+		float blinds=step(.68,wall.y)*step(.21,fract(wall.y*21.));
+		float lit=world.y>3.6 ? .42+.33*sin(floor(world.x*.23)+floor(world.y/3.4)*6.8+floor(world.z*.23)) : 1.;
+		EMISSION=tone*(.09+display+lamp)*(.17+night_glow)*lit*(1.-.52*blinds);
+		ROUGHNESS=.2;
+		METALLIC=.32;
+	}
+}
