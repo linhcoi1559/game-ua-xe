@@ -3,6 +3,42 @@ extends RefCounted
 # Batch repeated masonry, ironwork and paving by city block.
 var heritage = preload("res://scripts/heritage.gd").new()
 var blocks := {}
+# One metre per texel. RGB stores window radiance, alpha stores lamp intensity.
+# Created once while the street meshes are built. The asphalt pass samples it
+# at the reflected source height, including for lights just outside the frame.
+var lights := Image.create(2048,2048,false,Image.FORMAT_RGBA8)
+const DISPLAY_LIGHTS := ["ff913b","ffb35a","76cae9","f5cb8f","8bd8bf","ff784c"]
+
+func mark_display(pos: Vector2, normal: Vector2, width: float, variant: int, seed_id: int):
+	var tint := Color.html(DISPLAY_LIGHTS[variant]).srgb_to_linear()
+	var lateral := normal.orthogonal()
+	for side in [-1.,1.]:
+		var center: Vector2 = pos+normal*.48+lateral*width*.307*side
+		var gain := .56+.43*absf(sin(seed_id*.031+side))
+		var px := Vector2i((center+Vector2.ONE*1024.).floor())
+		if px.x<2 or px.y<2 or px.x>2045 or px.y>2045: continue
+		for x in range(-1,2):
+			for y in range(-1,2):
+				var at:=px+Vector2i(x,y)
+				var falloff:=gain/(1.+2.8*(x*x+y*y))
+				var old:=lights.get_pixelv(at)
+				lights.set_pixelv(at,Color(maxf(old.r,tint.r*falloff),maxf(old.g,tint.g*falloff),maxf(old.b,tint.b*falloff),0.))
+
+func bind_lights(road: ShaderMaterial, poles: Array[OmniLight3D]):
+	for pole in poles:
+		var loc:=pole.global_position
+		var px:=Vector2i((Vector2(loc.x,loc.z)+Vector2.ONE*1024.).floor())
+		if px.x<2 or px.y<2 or px.x>2045 or px.y>2045: continue
+		for x in range(-2,3):
+			for y in range(-2,3):
+				var at:=px+Vector2i(x,y)
+				var value:=lights.get_pixelv(at)
+				value.a=maxf(value.a,exp(-.72*(x*x+y*y)))
+				lights.set_pixelv(at,value)
+	lights.generate_mipmaps()
+	road.set_shader_parameter("city_lights",ImageTexture.create_from_image(lights))
+	lights=null
+
 var frame := Transform3D.IDENTITY
 var roads := {}
 var lots := {}
@@ -180,6 +216,7 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			orient(p,n)
 			var seed_id := absi(hash(Vector2i(id,i*100+b)))
 			var variant := seed_id%6
+			mark_display(p,n,w,variant,seed_id)
 			var paint: String = PAINT[(variant+absi(hash(id+73))%6)%6]
 			var kind := absi(hash(Vector2i(id+41,b)))%7
 			if id in [950001,950002,950003]: kind = [2,3,0][id-950001]
@@ -266,6 +303,7 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 					for k in 3:
 						box(x+(k-1)*w*.089,2.36,.46,.018,.58,.018,"382418")
 						box(x+(k-1)*w*.089,2.05,.46,.17,.13,.11,"d59852")
+						box(x+(k-1)*w*.089,1.98,.46,.105,.066,.095,Color(1.,.81,.48,.84))
 				elif variant==3:
 					for shelf in [1.04,1.53,2.02]:
 						box(x,shelf,.46,w*.28,.04,.08,bronze)
@@ -280,6 +318,19 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 				box(w*.4,3.44,.86,.16,.035,.73,"d6b885")
 			box(0,3.18,.15,w-.06,.73,.29,paint)
 			box(0,3.59,.19,w,.11,.44,"ead7ad")
+			# Recessed sign lighting and projecting, double-sided lanterns.
+			var light_color:=Color.html(DISPLAY_LIGHTS[variant])
+			light_color.a=.84
+			box(0,2.81,.34,w*.91,.042,.064,light_color)
+			if gap>1.65 and clearance(p+n*1.36)>.18 and seed_id%3==0:
+				var sx:=w*.45
+				box(-sx,3.74,.68,.063,.08,1.27,"38291c")
+				box(-sx,3.44,1.14,.04,.58,.04,"2a221b")
+				box(-sx,3.06,1.14,.32,.69,.38,light_color)
+				for y in [2.7,3.42]:
+					box(-sx,y,1.14,.46,.082,.47,"3a261a")
+				for edge_x in [-.16,.16]:
+					box(-sx+edge_x,3.06,1.34,.026,.71,.028,"493427")
 			box(0,height,.1,w,.28,.38,"dfc99d")
 			for side in [-1,1]:
 				box(side*(w*.5-.14),height*.5,.07,.24,height,.16,"baaa91" if style else "484942")

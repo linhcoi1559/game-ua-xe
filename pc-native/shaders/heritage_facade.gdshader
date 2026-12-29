@@ -28,11 +28,15 @@ void fragment(){
 		vec2 back=pane-vec2(dot(sight,across),sight.y)*.34/max(.16,dot(NORMAL,VIEW));
 		float side=smoothstep(.36,.53,abs(back.x-.47));
 		float drape=smoothstep(.26,.4,abs(pane.x-.47))*(.58+.29*cos(pane.x*81.));
-		float lamp=exp(-6.*distance(back,vec2(.47,.66)));
+		float lamp=exp(-5.*distance(back,vec2(.28+.38*seed,.69)));
+		float blind=step(.72,seed)*smoothstep(.38,.45,pane.y+.25*seed)*(.54+.28*cos(pane.y*83.));
+		float jamb=smoothstep(.01,.09,min(pane.x,1.-pane.x));
+		float pendant=exp(-33.*distance(back,vec2(.28+.38*seed,.69)));
+		float furniture=step(back.y,.27+.12*seed)*step(.34,back.x)*step(back.x,.79);
 		float fresnel=pow(1.-abs(dot(VIEW,NORMAL)),3.);
 		ALBEDO=mix(vec3(.018,.041,.053),vec3(.16,.24,.29),fresnel+.28*UV.y);
 		ROUGHNESS=.22;
 		METALLIC=.32;
-		EMISSION=mix(vec3(1.,.55,.23),vec3(.81,.84,.76),step(.81,seed))*night_glow*step(.43,seed)*(.21+.42*seed+.52*lamp)*(1.-drape)*(.98-.54*side)*smoothstep(.0,.16,pane.y);
+		EMISSION=mix(vec3(1.,.55,.23),vec3(.81,.84,.76),step(.81,seed))*night_glow*step(.34,seed)*(.14+.36*seed+.85*lamp+1.44*pendant)*(.5+.5*jamb)*(1.-blind)*(1.-.72*furniture)*(1.-drape)*(.98-.54*side)*smoothstep(.0,.16,pane.y);
 	}
 }

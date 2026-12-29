@@ -64,7 +64,9 @@ vec3 air(vec3 d,float u){
   color+=mix(vec3(1.08,.98,.86),vec3(1.15,.82,.44),dusk)*(corona+disc*.85)*(1.-rainCloud*.75)*(.80+.20*(1.-volume.r));
   if(cityNight>.01){
     vec3 nightBase=mix(vec3(.11,.14,.21),vec3(.025,.045,.10),1.-exp(-height*3.2));
-    nightBase+=vec3(.08,.09,.13)*strength*(.45+.55*volume.g);
+    // Warm city scatter below a cobalt cloud deck.
+    nightBase+=vec3(.17,.094,.055)*exp(-height*9.)*(.62+.38*volume.g);
+    nightBase+=vec3(.13,.16,.21)*strength*(.32+.68*volume.g);
     vec3 moonDir=normalize(vec3(.42,.52,-.74));
     float m=sat(dot(d,moonDir));
     nightBase+=vec3(.82,.88,1.)*(smoothstep(.9996,.99985,m)*.85+pow(m,48.)*.14)*(1.-strength*.75);

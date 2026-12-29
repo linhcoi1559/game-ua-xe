@@ -1,7 +1,7 @@
 # Run from repository root. Cycle tests measure real frames including first rain.
-param([switch]$RainOnly, [switch]$Split)
+param([switch]$RainOnly, [switch]$NightOnly, [switch]$Split)
 $ErrorActionPreference = 'Stop'
-$exe = if ($Split) { './pc-native/play/VongPhoHaNoi.exe' } else { './release-native/VongPhoHaNoi-PC-Native-v1.0.3.exe' }
+$exe = if ($Split) { './pc-native/play/VongPhoHaNoi.exe' } else { './release-native/VongPhoHaNoi-PC-Native-v1.0.4.exe' }
 
 function Invoke-DriverCapture($name,$mode,$weather,$vehicle=0,$extra='--still',$spot=0) {
     $cycle = $extra -eq '--cycle-rain'
@@ -28,6 +28,12 @@ function Invoke-DriverCapture($name,$mode,$weather,$vehicle=0,$extra='--still',$
     $lines -match 'Average FPS|FPS limit|MIRROR'
 }
 
+if ($NightOnly) {
+    Invoke-DriverCapture nightEast 0 1 0 '--drive-test' 0
+    Invoke-DriverCapture nightOpera 4 1 1 '--drive-test' 2
+    Invoke-DriverCapture nightWest 0 1 2 '--drive-test' 1
+    return
+}
 if ($RainOnly) {
     Invoke-DriverCapture rainCycleCab 4 3 2 '--cycle-rain' 2
     Invoke-DriverCapture rainCycleChase 0 3 0 '--cycle-rain' 0

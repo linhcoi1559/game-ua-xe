@@ -5,7 +5,7 @@ config_version=5
 
 [application]
 
-config/version="1.0.3"
+config/version="1.0.4"
 config/name="Vòng Phố — Hà Nội (Native PC)"
 config/description="Free-Roam 4-Wheel Physics Hanoi Street Racing built natively on Godot 4.4 + Jolt Physics + Vulkan/D3D12"
 run/main_scene="res://scenes/main.tscn"

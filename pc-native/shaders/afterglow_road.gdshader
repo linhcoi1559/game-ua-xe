@@ -11,6 +11,8 @@ uniform sampler2D rough_map : repeat_enable, filter_linear_mipmap;
 uniform bool anisotropic = true;
 uniform float damp;
 uniform float rain;
+uniform float night;
+uniform sampler2D city_lights : filter_linear_mipmap,repeat_disable;
 uniform vec4 vehicle;
 uniform vec2 lamps;
 uniform vec4 neighbours[6];
@@ -108,5 +110,33 @@ void fragment(){
 			reflected+=vec3(.24,.007,.002)*tail*power[i]+vec3(.114,.124,.14)*beam*lamps.x*min(1.,power[i]);
 		}
 		EMISSION+=reflected*(.39+.72*moisture+.42*puddle)*clamp(.88+fine*.42,.2,1.4)*(1.-smoothstep(50.,78.,dist));
+	}
+
+	// Intersect the reflected view ray with the window and lantern heights.
+	// Several heights stretch the light in the viewing direction on wet stone.
+	if(night>.01 && dist<63.){
+		vec2 ray=world_uv-CAMERA_POSITION_WORLD.xz;
+		float height=max(.85,CAMERA_POSITION_WORLD.y-(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y);
+		vec2 slope=ray/height;
+		float ripple=clamp(fine*.77+large*.29,-.38,.38);
+		vec2 bend=(rock.rg+grit.rg-1.)*min(.85,dist*.041);
+		vec2 origin=.5+(world_uv+bend)/2048.;
+		vec2 path=slope/2048.;
+		// Integrate over a longer stretch of the reflected ray at grazing
+		// angles. The mip level follows the spacing of adjacent samples.
+		float lod=clamp(log2(max(length(slope)*.48,1.)),0.,3.);
+		vec3 light=vec3(0.);
+		for(int i=0;i<8;i++){
+			float h=.53+float(i)*.52+ripple;
+			vec4 emission=textureLod(city_lights,origin+path*h,lod);
+			float band=1.-smoothstep(2.6,4.1,h);
+			light+=emission.rgb*band*.21;
+			light+=vec3(1.,.59,.28)*emission.a*.08;
+		}
+		vec4 upper=textureLod(city_lights,origin+path*(5.12+ripple),lod+.5);
+		vec4 pole=textureLod(city_lights,origin+path*(6.55+ripple*1.4),lod+.28);
+		light+=vec3(1.,.57,.23)*(pole.a*1.2+upper.a*.76);
+		float gloss=(.27+.53*moisture+.52*puddle)*clamp(.71+fine*1.2+.35*large,.09,1.34);
+		EMISSION+=light*gloss*(1.-contact)*(1.-smoothstep(26.,63.,dist))*.84;
 	}
 }

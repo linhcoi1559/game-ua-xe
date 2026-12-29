@@ -23,6 +23,11 @@ void fragment(){
 		ALBEDO*=.74+.28*smoothstep(.0,.45,3.4-mod(world.y-.36,3.4));
 	}
 	ROUGHNESS=.69+.25*surface.r;
+	if(COLOR.a>.78 && COLOR.a<.91){
+		float edge=smoothstep(.0,.12,min(UV.x,1.-UV.x));
+		EMISSION=COLOR.rgb*night_glow*(1.35+1.33*edge);
+		ROUGHNESS=.29;
+	}
 	if(COLOR.a<.75){
 		// Ray-box intersection for a recessed room behind each shop window.
 		vec3 origin=vec3(UV.x,1.-UV.y,0.);
@@ -36,14 +41,21 @@ void fragment(){
 		float style=round((COLOR.a-.22)/.08);
 		float lamp=exp(-7.*distance(vec2(.5,.8),wall));
 		vec3 tone=mix(vec3(1.,.49,.17),vec3(.65,.78,.86),step(1.5,style)*step(style,3.5));
-		float display=panel*shelf*(.36+.45*lamp);
+		// The shop type sets the lamp spectrum and shelf layout.
+		if(style==4.)tone=vec3(.46,.91,.74);
+		if(style==5.)tone=vec3(1.,.35,.14);
+		float bay=fract(sin(dot(floor(world.xz*.25),vec2(45.43,74.78)))*456.7);
+		float pendant=exp(-24.*length((wall-vec2(.32+.38*bay,.76))*vec2(1.,1.3)));
+		float shade=1.-.65*step(.69+.24*bay,wall.y)*step(.28,fract(wall.y*24.));
+		float display=panel*shelf*(.20+.48*lamp)+pendant*2.1;
+		display*=shade;
 		if(t.y<=depth+.00001){
 			display=hit.y>.5?.24+.67*step(.83,fract(hit.z*3.)):.12;
 		}
 		ALBEDO=vec3(.009,.022,.028)+vec3(.028,.047,.062)*(1.-UV.y);
 		float blinds=step(.68,wall.y)*step(.21,fract(wall.y*21.));
 		float lit=world.y>3.6 ? .42+.33*sin(floor(world.x*.23)+floor(world.y/3.4)*6.8+floor(world.z*.23)) : 1.;
-		EMISSION=tone*(.09+display+lamp)*(.17+night_glow)*lit*(1.-.52*blinds);
+		EMISSION=tone*(.09+display+lamp)*(.17+night_glow)*(.73+.4*bay)*lit*(1.-.52*blinds);
 		ROUGHNESS=.2;
 		METALLIC=.32;
 	}

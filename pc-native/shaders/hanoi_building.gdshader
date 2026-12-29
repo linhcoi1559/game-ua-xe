@@ -74,7 +74,9 @@ void fragment() {
 			ALBEDO=mix(vec3(.048,.06,.052),glass*reveal,open_pane);
 			ROUGHNESS=mix(.65,.2,open_pane);
 			METALLIC=open_pane*.31;
-			EMISSION=mix(vec3(1.,.61,.29),vec3(.72,.81,.93),step(.84,room))*night_glow*step(.51,room)*(.18+.57*room)*open_pane*reveal*(1.-curtain*.72);
+			float shade=step(.69,room)*step(.58,pane.y)*(.53+.21*sin(pane.y*89.));
+			float pool=exp(-6.2*distance(pane,vec2(.26+.43*room,.67)));
+			EMISSION=(1.-shade)*(.52+.98*pool+.51*pane.y)*mix(vec3(1.,.61,.29),vec3(.72,.81,.93),step(.84,room))*night_glow*step(.43,room)*(.18+.57*room)*open_pane*reveal*(1.-curtain*.72);
 		}else{
 			NORMAL=normalize(NORMAL+near_detail*(t*(.34*bevel.x+.24*detail.x)+up*(.38*bevel.y+.24*detail.y+.22*shutter*cos(f.y*96.))));
 		}
@@ -161,7 +163,8 @@ void fragment() {
 	METALLIC = mix(mix(0.04, 0.68, is_glass), 0.35, window_mask);
 	// Curtains, partial blinds and reflected light below the sill.
 	float blind = smoothstep(.0,.08,fy-.19)*smoothstep(0.,.06,.84-fy);
-	float room_light = (.26+.74*lit_seed)*mix(.48,1.,blind)*(1.-.71*drape);
+	float interior=exp(-5.4*distance(vec2(wx,fy),vec2(.31+.33*lit_seed,.62)));
+	float room_light = (.24+.56*lit_seed+.8*interior)*mix(.48,1.,blind)*(1.-.71*drape);
 	room_light *= mix(.24,1.,step(.32,lit_seed+.18*cos(wx*13.)));
 	EMISSION = room_light * warm_room * (1.-bars) * window_mask * is_lit * night_glow * (vert < 3.0 ? 0.49 : 0.41);
 	}

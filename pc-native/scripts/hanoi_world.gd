@@ -28,6 +28,7 @@ var asphalt_mat: ShaderMaterial
 var pavement_mat: StandardMaterial3D
 var building_shader_mats: Array[ShaderMaterial] = []
 var street_lamp_lights: Array[OmniLight3D] = []
+var theatre_windows := StandardMaterial3D.new()
 var lamp_bulb_mat: StandardMaterial3D
 var kerb := preload("res://scripts/kerb.gd").new()
 var solar := MeshInstance3D.new()
@@ -201,6 +202,7 @@ func _load_and_build_hanoi() -> void:
 		_build_trees_multimesh(survey.get("trees", []), expansion.extra_tree_positions)
 	_build_landmarks(frontages if frontages is Dictionary else {})
 	details.finish()
+	details.bind_lights(asphalt_mat,street_lamp_lights)
 
 func _build_hoan_kiem_lake(hmap: Dictionary) -> void:
 	var raw_lake: Array = hmap.get("lake", [])
@@ -904,15 +906,20 @@ func _build_landmarks(frontages: Dictionary) -> void:
 	opera.name = "NhaHatLonDetail"
 	opera.position = Vector3(241, 0, 231)
 	opera.rotation.y = -.284
-	var cream := StandardMaterial3D.new()
-	cream.albedo_color = Color(0.92, 0.86, 0.68)
-	cream.roughness = 0.65
+	var cream := ShaderMaterial.new()
+	cream.shader = preload("res://shaders/portico.gdshader")
+	var pillars: ShaderMaterial = cream.duplicate()
+	pillars.set_shader_parameter("pillar",true)
+	building_shader_mats.append(cream)
+	building_shader_mats.append(pillars)
 	var slate := StandardMaterial3D.new()
 	slate.albedo_color = Color(0.16, 0.19, 0.23)
 	slate.metallic = 0.35
 	slate.roughness = 0.42
 	# Fit the portico between the two service lanes, facing Trang Tien.
-	var glass := StandardMaterial3D.new()
+	var glass := theatre_windows
+	glass.emission_enabled=true
+	glass.emission=Color("ffba68")
 	glass.albedo_color = Color(.12,.16,.18)
 	glass.roughness = .23
 	var block := func(pos: Vector3, size: Vector3, mat: Material):
@@ -949,8 +956,15 @@ func _build_landmarks(frontages: Dictionary) -> void:
 		ccm.height = 10.5
 		col.mesh = ccm
 		col.position = Vector3(-15,8.25,-6.25+c_i*2.5)
-		col.material_override = cream
+		col.material_override = pillars
 		opera.add_child(col)
+		for y in [3.46,13.07]:
+			block.call(Vector3(-15,y,col.position.z),Vector3(1.28,.46,1.28),cream)
+	# One continuous transom and individual bronze mullions on the entrance.
+	block.call(Vector3(-12.13,9.,0),Vector3(.14,.17,12.6),slate)
+	for bay in range(-2,3):
+		block.call(Vector3(-12.13,7.5,bay*2.5),Vector3(.16,8.,.09),slate)
+	block.call(Vector3(-16.,14.,0.),Vector3(.22,.18,14.8),cream)
 	var dome := MeshInstance3D.new()
 	var dm := PrismMesh.new()
 	dm.size = Vector3(15.2,5,30.4)
@@ -1142,31 +1156,33 @@ func set_weather(idx: int) -> void:
 	sun_light.basis = Basis.looking_at(-source,Vector3.UP)
 	sun_light.light_color = Color(key.x/peak,key.y/peak,key.z/peak).linear_to_srgb()
 	sun_light.light_specular = .18 if is_night else (.65 if is_sunset else 1.)
-	sun_light.light_energy = peak*(2.55 if is_night else (.58 if is_rain else 1.45))
+	sun_light.light_energy = peak*(1.92 if is_night else (.58 if is_rain else 1.45))
 	env.ambient_light_color = Color(preset.bounce[0],preset.bounce[1],preset.bounce[2]).linear_to_srgb()
 	env.ambient_light_sky_contribution = .58
-	env.ambient_light_energy = 1.34 if is_night else (.65 if is_rain else .87)
-	env.fog_light_color = Color(.38,.48,.57) if is_rain else Color(mist.x,mist.y,mist.z)
-	env.fog_density = .0025 if is_night else .0008+.0044*float(preset.rainCloud)
+	env.ambient_light_energy = 1.12 if is_night else (.65 if is_rain else .87)
+	env.fog_light_color = Color(.24,.31,.44) if is_night else (Color(.38,.48,.57) if is_rain else Color(mist.x,mist.y,mist.z))
+	env.fog_density = .0034 if is_night else .0008+.0044*float(preset.rainCloud)
 	env.fog_sun_scatter = .0 if is_night or is_rain else .16
 	env.tonemap_exposure = 1.04 if is_night else (.87 if is_sunset else .81)
-	env.glow_intensity = .93 if is_night else (.68 if is_rain else .41)
+	env.glow_intensity = 1.08 if is_night else (.68 if is_rain else .41)
 	env.ssr_enabled = reflections == 2 or (reflections == 1 and (is_rain or is_night))
-	var bld_glow := 0.91 if is_night else (.58 if is_rain else (.23 if is_sunset else .02))
+	var bld_glow := 1.06 if is_night else (.58 if is_rain else (.23 if is_sunset else .02))
 	for sm in building_shader_mats:
 		sm.set_shader_parameter("night_glow", bld_glow)
 
 	kerb.mat.set_shader_parameter("wet",float(is_rain))
 	if asphalt_mat:
-		asphalt_mat.set_shader_parameter("damp", [0.22,0.77,1.,0.][weather_index])
+		asphalt_mat.set_shader_parameter("night",float(is_night))
+		asphalt_mat.set_shader_parameter("damp", [0.22,0.87,1.,0.][weather_index])
 		asphalt_mat.set_shader_parameter("rain", 1. if is_rain else 0.)
 
 	# Low sun projects long tree shadows into both cascades. Draw them once.
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if weather_index!=3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	theatre_windows.emission_energy_multiplier=1.3 if is_night else (.38 if is_sunset or is_rain else .0)
 	var lamps_active := is_night or is_sunset or is_rain
 	for ol in street_lamp_lights:
 		ol.visible = lamps_active
-		ol.light_energy = 9.1 if is_night else (2.4 if is_sunset else 7.4)
+		ol.light_energy = 7.8 if is_night else (2.4 if is_sunset else 7.4)
 	if lamp_bulb_mat:
 		lamp_bulb_mat.emission_energy_multiplier = 6.5 if is_night else (4.9 if is_rain else (2.2 if lamps_active else 0.2))
 	rain_field.visible = is_rain
