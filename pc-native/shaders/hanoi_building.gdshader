@@ -146,6 +146,16 @@ void fragment() {
 	float drape = step(.64,lit_seed)*step(.24,abs(wx-.5))* (.67+.26*cos(wx*91.));
 	dark_glass = mix(dark_glass,vec3(.28,.225,.17),drape);
 	dark_glass *= mix(.28,1.,smoothstep(.0,.09,.81-fy));
+	// Narrow ledges cast a contact shadow. Keep blinds aligned with the entire bay.
+	if(night_glow<.1){
+		float unit=hash21(vec2(col_idx+COLOR.g*19.,floor_idx));
+		float awning=1.-smoothstep(.0,.17,.92-fy);
+		col*=.92+.16*aging-.24*awning;
+		float slats=.76+.14*cos(fy*106.)*(1.-smoothstep(.008,.035,fwidth(fy)));
+		float shade=step(.46,unit)*smoothstep(.26+.36*unit,.28+.36*unit,fy);
+		dark_glass=mix(dark_glass,vec3(.36,.33,.27)*slats,shade*.8);
+		dark_glass*=.64+.38*smoothstep(.11,.34,wx)*smoothstep(.05,.23,.87-fy);
+	}
 	ALBEDO = mix(col, dark_glass, window_mask);
 	float trim = step(.185,wx)*step(wx,.815)*step(.19,fy)*step(fy,.81);
 	if (vert > 3.0 && !in_window && (style==1. || style==4.)) {

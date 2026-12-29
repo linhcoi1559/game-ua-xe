@@ -6,9 +6,13 @@ uniform sampler2D treeline : filter_linear_mipmap, repeat_disable;
 uniform bool distant=false;
 instance uniform float species_tile;
 varying float tint;
+varying float crown;
+varying vec3 radial;
 void vertex(){
 	vec3 center=MODEL_MATRIX[3].xyz;
 	tint=fract(dot(center.xz,vec2(.193,.467)));
+	crown=smoothstep(3.2,13.5,VERTEX.y);
+	radial=mat3(VIEW_MATRIX)*normalize(mat3(MODEL_MATRIX)*vec3(VERTEX.x,2.2+VERTEX.y*.13,VERTEX.z));
 	if(distant){
 		vec3 right=normalize(vec3(INV_VIEW_MATRIX[0].x,0.,INV_VIEW_MATRIX[0].z));
 		MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(right*length(MODEL_MATRIX[0].xyz),0.),MODEL_MATRIX[1],vec4(cross(right,vec3(0.,1.,0.)),0.),MODEL_MATRIX[3]);
@@ -22,18 +26,26 @@ void vertex(){
 }
 void fragment(){
 	ALPHA=1.;
-	ALPHA_SCISSOR_THRESHOLD=.41;
+	ALPHA_SCISSOR_THRESHOLD=distant?.38:.325;
 	if(distant || UV2.x>1.5){
 		vec4 leaf=distant?texture(treeline,UV):texture(botany,UV,-.45);
 		ALPHA=leaf.a;
 		float shade=distant?.86:(.42+.58*COLOR.r)*COLOR.g*2.;
 		ALBEDO=pow(leaf.rgb,vec3(1.34))*mix(vec3(.55,.82,.54),vec3(.93,.91,.57),tint)*shade;
-		NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.)+(distant?0.:.38)*NORMAL);
+		if(distant){
+			NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
+			ALBEDO*=.72;
+		}else{
+			// Dark inner branches, sunlit new leaves at the outer crown.
+			ALBEDO*=mix(vec3(.31,.47,.44),vec3(.99,.93,.65),crown);
+			NORMAL=normalize(radial+.29*NORMAL*(FRONT_FACING?1.:-1.));
+			BACKLIGHT=ALBEDO*vec3(.36,.43,.19);
+		}
 		EMISSION=ALBEDO*.085;
 	}else{
 		vec4 grain=texture(bark,UV);
 		vec3 wood=mix(vec3(.055,.031,.017),vec3(.23,.17,.11),grain.a);
-		ALBEDO=wood*(.48+grain.b)*(.63+.37*COLOR.r);
+		ALBEDO=wood*(.78+.22*crown)*(.48+grain.b)*(.63+.37*COLOR.r);
 	}
 	ROUGHNESS=.93;
 	SPECULAR=.09;

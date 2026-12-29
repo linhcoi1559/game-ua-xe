@@ -50,6 +50,7 @@ func upper(root:Node3D, frame:Transform3D, w:float, h:float, seed_id:int):
 		part.mesh = meshes[6+(levels-2)*4+seed_id%4]
 	var stretch := (h-3.4)/((levels-1)*3.4)
 	part.transform = frame*Transform3D(Basis.from_scale(Vector3(w/6.4,stretch,1)),Vector3.UP*3.4*(1.-stretch))
+	part.set_instance_shader_parameter("paint_seed",float(seed_id%997)/997.)
 	part.visibility_range_end = 108
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(part)

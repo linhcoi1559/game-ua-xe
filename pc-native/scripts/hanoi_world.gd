@@ -1130,12 +1130,16 @@ func set_weather(idx: int) -> void:
 	var is_night := weather_index == 1
 	var is_rain := weather_index == 2
 	var is_sunset := weather_index == 0
+	var daytime := weather_index == 3
 
 	# LightRig emits linear intensities. Godot expects sRGB lamp colour plus energy.
 	var preset: Dictionary = web_lights[weather_index]
 	var sun := Vector3(preset.sun[0],preset.sun[1],preset.sun[2])
 	var key := Vector3(preset.keyLight[0],preset.keyLight[1],preset.keyLight[2])
 	var mist := Vector3(preset.mist[0],preset.mist[1],preset.mist[2])
+	if daytime:
+		sun = Vector3(.76,.62,-.46).normalized()
+		key *= Vector3(1.05,1.,.94)
 	sky_mat.set_shader_parameter("sun",sun)
 	sky_mat.set_shader_parameter("mist",mist)
 	for name in ["rainCloud","dusk","cityNight"]:
@@ -1158,7 +1162,7 @@ func set_weather(idx: int) -> void:
 	sun_light.light_specular = .18 if is_night else (.65 if is_sunset else 1.)
 	sun_light.light_energy = peak*(1.92 if is_night else (.58 if is_rain else 1.45))
 	env.ambient_light_color = Color(preset.bounce[0],preset.bounce[1],preset.bounce[2]).linear_to_srgb()
-	env.ambient_light_sky_contribution = .58
+	env.ambient_light_sky_contribution = .73 if daytime else .58
 	env.ambient_light_energy = 1.12 if is_night else (.65 if is_rain else .87)
 	env.fog_light_color = Color(.24,.31,.44) if is_night else (Color(.38,.48,.57) if is_rain else Color(mist.x,mist.y,mist.z))
 	env.fog_density = .0034 if is_night else .0008+.0044*float(preset.rainCloud)
@@ -1166,6 +1170,11 @@ func set_weather(idx: int) -> void:
 	env.tonemap_exposure = 1.04 if is_night else (.87 if is_sunset else .81)
 	env.glow_intensity = 1.08 if is_night else (.68 if is_rain else .41)
 	env.ssr_enabled = reflections == 2 or (reflections == 1 and (is_rain or is_night))
+	if daytime:
+		env.fog_density = .00165
+		env.tonemap_exposure = .77
+		env.ambient_light_energy = .98
+		env.glow_intensity = .28
 	var bld_glow := 1.06 if is_night else (.58 if is_rain else (.23 if is_sunset else .02))
 	for sm in building_shader_mats:
 		sm.set_shader_parameter("night_glow", bld_glow)

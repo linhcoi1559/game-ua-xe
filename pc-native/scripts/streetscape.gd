@@ -189,6 +189,28 @@ func roof_terrace(poly: PackedVector2Array,h: float,id: int,center: Vector2):
 		box(0,h+ht+.94,0,.04,1.88,.04,"343a3a")
 		for k in 3: box(0,h+ht+1.3+.23*k,0,1.-k*.15,.034,.04,"464540")
 
+# Planters sit outside the first balcony rail, using the existing foliage batch.
+func balcony_garden(w:float, height:float, seed_id:int):
+	var levels := clampi(roundi(height/3.4),2,5)
+	var stretch := (height-3.4)/((levels-1)*3.4)
+	for level in mini(3,levels-1):
+		var pattern := (seed_id>>level)%7
+		if pattern<2: continue
+		var y := 3.4+(level*3.4+1.12)*stretch
+		var x := (pattern-4)*w*.11
+		var width := minf(1.85,w*.32)
+		for side in [-1.,1.]:
+			var support:float = x+side*width*.36
+			box(support,y-.14,.56,.055,.065,1.1,"373930")
+			box(support,y-.25,.85,.05,.055,.5,"373930",-.52)
+		box(x,y,.94,width,.22,.32,"a65d3a" if pattern%2 else "594d41")
+		box(x,y+.11,.94,width+.06,.047,.36,"cb9264" if pattern%2 else "928574")
+		for k in 6:
+			var drop := .5+.5*sin(seed_id*.01+k*2.43)
+			var basis := Basis(Vector3.UP,k*2.4)*Basis.from_scale(Vector3(.18,.14+.12*drop,.16))
+			var pos := Vector3(x+width*(k-2.5)/6.,y+.19-.11*drop,1.12)
+			shrubs.append(frame*Transform3D(basis,pos))
+
 func facade(poly: PackedVector2Array, height: float, id: int):
 	var bounds := Rect2(poly[0],Vector2.ZERO)
 	for pt in poly: bounds = bounds.expand(pt)
@@ -224,6 +246,8 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			var web_front := height>=6. and gap>1.12 and w>3.7
 			if web_front:
 				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else seed_id)
+				if height<=18.7 and gap>1.32:
+					balcony_garden(w,height,seed_id)
 			else:
 				if height<23. and w>3.9:
 					roofline(w,height,kind,paint)
