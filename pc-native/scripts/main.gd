@@ -1,5 +1,6 @@
 extends Node3D
 
+var driver := preload("res://scripts/driver.gd").new()
 var world: HanoiWorld
 var car: FreeRoamCar
 var camera_rig: CameraRig
@@ -31,6 +32,7 @@ const DRIVE_FRAMES := 900
 var _smoke_frames: int = 0
 
 func _ready() -> void:
+	_warm_native_code()
 	Engine.max_fps = 0 if OS.get_cmdline_user_args().has("--uncapped") else 60
 	# Check optional automated verification flag: --smoke-screenshot=<path>
 	for arg in OS.get_cmdline_user_args():
@@ -44,12 +46,15 @@ func _ready() -> void:
 	add_child(world)
 
 	car = FreeRoamCar.new()
+	car.measure = not _smoke_screenshot_path.is_empty()
 	car.name = "PlayerCar"
 	add_child(car)
 
 	camera_rig = CameraRig.new()
 	camera_rig.name = "CameraRig"
 	add_child(camera_rig)
+	add_child(driver)
+	driver.setup(world)
 
 	car_audio = CarAudio.new()
 	car_audio.name = "CarAudio"
@@ -83,10 +88,15 @@ func _ready() -> void:
 	hud.traffic_toggled.connect(func(v: bool): traffic.set_traffic_enabled(v))
 	hud.menu_closed.connect(func(): car.set_input_locked(race_mgr.is_racing and race_mgr.countdown_timer > 0.0))
 
+	_warm_collision_paths()
 	_teleport_car(0)
 	_apply_weather(0)
 	if not _smoke_screenshot_path.is_empty():
+		if not OS.get_cmdline_user_args().has("--benchmark"): hud.fps_label.hide()
 		for arg in OS.get_cmdline_user_args():
+			if arg in ["--look_right","--look_left","--look_back","--steer_right"]: Input.action_press(arg.substr(2))
+			if arg.begins_with("--view="): camera_rig.mode_index = int(arg.get_slice("=",1))
+			if arg.begins_with("--vehicle=") and int(arg.get_slice("=",1)) != car.car_id: car.load_car(int(arg.get_slice("=",1)),false)
 			if arg.begins_with("--spot="): _teleport_car(int(arg.get_slice("=",1)))
 			if arg.begins_with("--weather="): _apply_weather(int(arg.get_slice("=",1)))
 			if arg.begins_with("--race="): race_mgr.start_race(int(arg.get_slice("=",1)), car, camera_rig)
@@ -127,7 +137,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if hud.is_garage_open():
 		return
 
-	if event.is_action_pressed("cam_cycle"):
+	if event.keycode==KEY_F6:
+		camera_rig.mode_index=0 if camera_rig.mode_index==4 else 4
+		camera_rig.snap_to_car(car)
+	elif event.is_action_pressed("cam_cycle"):
 		camera_rig.cycle_mode()
 	elif event.is_action_pressed("weather_cycle"):
 		_apply_weather(world.weather_index + 1)
@@ -156,16 +169,22 @@ func _physics_process(_delta:float):
 
 func _process(delta: float) -> void:
 	frame_start=Time.get_ticks_usec()
+	var seated := camera_rig.mode_index==4
+	driver.update(car,world.weather_index,seated,delta)
 	camera_rig.update_camera(car, delta)
+	if seated and Input.is_action_pressed("look_back"):
+		camera_rig.global_transform=car.global_transform*Transform3D(Basis.from_euler(Vector3(-.066,PI,0)),Vector3(0,1.117,2.067))
 	after_camera=Time.get_ticks_usec()
 	car_audio.update_audio(car, delta)
 	after_audio=Time.get_ticks_usec()
 	world.update_rain_anchor(car.global_position)
+	world.film.set_shader_parameter("speed_fx",smoothstep(95.,245.,car.speed_kmh))
 	world.kerb.mat.set_shader_parameter("wake",Vector4(car.global_position.x,car.global_position.z,car.linear_velocity.x,car.linear_velocity.z))
 	var forward := -car.global_basis.z
 	world.asphalt_mat.set_shader_parameter("vehicle",Vector4(car.global_position.x,car.global_position.z,forward.x,forward.z))
 	world.asphalt_mat.set_shader_parameter("lamps",Vector2(float(car.headlights_on),float(car.braking_vis)))
 	traffic.update_traffic(car, delta)
+	traffic.update_road_lamps(world.asphalt_mat,car.global_position)
 	after_traffic=Time.get_ticks_usec()
 	race_mgr.update_race(car, delta)
 
@@ -192,7 +211,8 @@ func _process(delta: float) -> void:
 			if OS.get_cmdline_user_args().has("--drive-test"): Input.action_press("throttle")
 		elif _smoke_frames > 120:
 			frame_times.append(tick-previous_tick)
-			if tick-previous_tick>20000:
+			if tick-previous_tick>20000 or car.last_impact_speed>12.:
+				drive_events.append("vehicle_us %d speed_loss %.1f pos %s" % [car.max_script_us,car.last_impact_speed,car.position])
 				drive_events.append("us render %d physics %d last_tick %d cam %d audio %d traffic %d hud %d" % [physics_begin-process_end,physics_end-physics_begin,frame_start-physics_end,after_camera-frame_start,after_audio-after_camera,after_traffic-after_audio,tick-after_traffic])
 				drive_events.append("Frame %d ms %.3f km/h %.1f marks %d" % [frame_times.size(),(tick-previous_tick)*.001,car.speed_kmh,car.track_cursor])
 			if car.speed_kmh>10.: moving_frames += 1
@@ -200,6 +220,8 @@ func _process(delta: float) -> void:
 				drive_events.append("Restart frame %d" % (_smoke_frames-120))
 				drive_start_frame = _smoke_frames
 				_teleport_car(_last_spot_idx)
+		car.max_script_us = 0
+		car.last_impact_speed = 0.
 		previous_tick = tick
 		physics_begin=0
 		process_end=Time.get_ticks_usec()
@@ -230,6 +252,64 @@ func _process(delta: float) -> void:
 			print("SMOKE_OK speed_kmh=%.1f grounded=%d pos=%s street=%s fps=%d" % [
 				car.speed_kmh, car.grounded_wheels, str(car.global_position), current_street, Engine.get_frames_per_second()
 			])
+			print("MIRROR updates=",driver.updates," vehicle=",car.car_id," view=",camera_rig.mode_index)
 			print("Draws: ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," VRAM MiB: ",Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.)
+			car_audio.player.stop()
+			car_audio.playback = null
 			get_tree().quit(0)
 
+
+# Sequentially cache only the Windows executable code, not the embedded PCK.
+# Slow random reads can otherwise block a first-use physics path.
+func _warm_native_code() -> void:
+	if not OS.has_feature("windows") or OS.has_feature("editor"): return
+	var binary := FileAccess.open(OS.get_executable_path(), FileAccess.READ)
+	if not binary or binary.get_16() != 0x5a4d: return
+	binary.seek(0x3c)
+	var pe := binary.get_32()
+	if pe+32 > binary.get_length(): return
+	binary.seek(pe)
+	if binary.get_32() != 0x4550: return
+	binary.seek(pe+28) # OptionalHeader.SizeOfCode
+	var remaining := mini(binary.get_32(), 80*1024*1024)
+	binary.seek(0)
+	while remaining > 0:
+		var chunk := mini(remaining,1048576)
+		if binary.get_buffer(chunk).size()!=chunk: break
+		remaining -= chunk
+	binary.close()
+
+
+# Warm both high-speed glancing contacts with a street wall and traffic
+# impacts. All test bodies live below the city on an isolated layer.
+func _warm_collision_paths() -> void:
+	var stage := Node3D.new()
+	add_child(stage)
+	stage.position = Vector3(0,-80,0)
+	var wall := ConcavePolygonShape3D.new()
+	wall.set_faces(PackedVector3Array([
+		Vector3(-6,-3,0),Vector3(6,3,0),Vector3(6,-3,0),
+		Vector3(-6,-3,0),Vector3(-6,3,0),Vector3(6,3,0)]))
+	var chassis := BoxShape3D.new()
+	chassis.size = Vector3(1.86,.86,4.35)
+	for i in 4:
+		var body: PhysicsBody3D
+		if i == 0: body = StaticBody3D.new()
+		elif i == 1: body = AnimatableBody3D.new()
+		else:
+			var car_body := RigidBody3D.new()
+			car_body.continuous_cd = true
+			car_body.mass = 1400.
+			car_body.linear_velocity = Vector3(3.,0.,-35.)
+			body = car_body
+		body.collision_layer = 1 << 30
+		body.collision_mask = 1 << 30
+		var shape := CollisionShape3D.new()
+		shape.shape = wall if i==0 else chassis
+		body.add_child(shape)
+		body.position = Vector3(14.*(i%2),0.,[0.,0.,2.75,4.95][i])
+		if i>=2: body.rotation.y = .19
+		stage.add_child(body)
+	for tick in 8:
+		await get_tree().physics_frame
+	stage.queue_free()

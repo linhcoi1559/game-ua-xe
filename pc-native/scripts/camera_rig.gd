@@ -1,7 +1,7 @@
 extends Camera3D
 class_name CameraRig
 
-const MODE_NAMES := ["Sau xe", "Góc rộng", "Nắp ca-pô", "Góc thấp"]
+const MODE_NAMES := ["Sau xe", "Góc rộng", "Nắp ca-pô", "Góc thấp", "Buồng lái"]
 
 var mode_index: int = 0
 var target_car: FreeRoamCar
@@ -64,6 +64,14 @@ func update_camera(car: FreeRoamCar, delta: float) -> void:
 	var nitro_fov := 5.5 if car.nitro_active else 0.0
 	var desired_fov := 62.0 + speed_ratio * 19.0 + nitro_fov
 
+	if mode_index == 4:
+		near = .035
+		global_position = car.global_transform * Vector3(-.345,1.105,.18)
+		global_basis = car.global_basis * Basis.from_euler(Vector3(-.143,look_yaw*.61,0.))
+		fov = 67.
+		_initialized = true
+		return
+	near = .12
 	if mode_index == 0 or mode_index == 1:
 		var dist := (5.6 if mode_index == 0 else 7.4) + speed_ratio * 0.9 + (0.45 if car.nitro_active else 0.0)
 		var height := 2.05 if mode_index == 0 else 2.85

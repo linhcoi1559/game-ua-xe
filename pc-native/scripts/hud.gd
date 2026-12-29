@@ -104,6 +104,7 @@ class MapLayer extends Node2D:
 var street_label: Label
 var meta_label: Label
 var fps_label: Label
+var dash := PanelContainer.new()
 var speed_label: Label
 var gear_label: Label
 var car_label: Label
@@ -222,7 +223,6 @@ func _build_hud() -> void:
 	root.add_child(minimap)
 
 	# Bottom-right Digital Speedometer, Gear, RPM & Nitro
-	var dash := PanelContainer.new()
 	dash.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	dash.position = Vector2(-300, -220)
 	dash.custom_minimum_size = Vector2(280, 166)
@@ -320,7 +320,7 @@ func _build_hud() -> void:
 
 	var k_lbl := Label.new()
 	k_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	k_lbl.text = "[W/S] Ga·Phanh   |   [A/D] Lái tự do   |   [SPACE] Phanh tay Drift   |   [SHIFT] Nitro   |   [V] Đua AI 4 xe   |   [C] Camera   |   [T] Thời tiết   |   [1/2/3] Đổi xe   |   [G/ESC] Garage & Map   |   [R] Reset   |   [F11] Fullscreen"
+	k_lbl.text = "[W/S] Ga·Phanh   |   [A/D] Lái tự do   |   [SPACE] Phanh tay Drift   |   [SHIFT] Nitro   |   [V] Đua AI 4 xe   |   [C] Camera · [F6] Buồng lái   |   [T] Thời tiết   |   [1/2/3] Đổi xe   |   [G/ESC] Garage & Map   |   [R] Reset   |   [F11] Fullscreen"
 	k_lbl.add_theme_font_size_override("font_size", 11)
 	k_lbl.add_theme_color_override("font_color", Color(0.84, 0.82, 0.76))
 	keys_panel.add_child(k_lbl)
@@ -552,11 +552,13 @@ func _video(w: HanoiWorld):
 			w.asphalt_mat.set_shader_parameter("anisotropic",i==1)),
 		_choice("Chi tiết phố",["80 m","120 m","200 m"],1,func(i):
 			for node in get_tree().get_nodes_in_group("street_detail"): node.visibility_range_end = [80.,120.,200.][i]),
-		_choice("Khử răng cưa",["FXAA","MSAA 2x","MSAA 4x"],0,func(i):
-			vp.msaa_3d = i
+		_choice("Khử răng cưa",["FXAA","MSAA 2x","MSAA 4x","TAA"],0,func(i):
+			vp.msaa_3d = i if i < 3 else 0
+			vp.use_taa = i == 3
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if i==0 else Viewport.SCREEN_SPACE_AA_DISABLED),
 		_choice("Bóng tiếp xúc",["Tắt","SSAO"],0,func(i): w.world_env.environment.ssao_enabled = i==1)
 	]
+	_choice("Ống kính",["Tắt","Prism"],int(w.finish_layer.visible),func(i): w.finish_layer.visible = i==1)
 	_choice("Giới hạn FPS",["Tự do","30","60","90","120"],[0,30,60,90,120].find(Engine.max_fps),func(i): Engine.max_fps = [0,30,60,90,120][i])
 	for option in opts:
 		option.item_selected.connect(func(_i): preset.select(4))
@@ -589,6 +591,13 @@ func is_garage_open() -> bool:
 func update_hud(car: FreeRoamCar, street_name: String, weather_name: String, cam_name: String, traffic_dots: Array[Vector2] = [], race_mgr: RaceManager = null) -> void:
 	if not is_instance_valid(car):
 		return
+	var seated:=cam_name==CameraRig.MODE_NAMES[4]
+	if speed_label.get_parent().visible==seated:
+		speed_label.get_parent().visible=not seated
+		rpm_bars[0].get_parent().visible=not seated
+		dash.custom_minimum_size.y=58 if seated else 166
+		dash.size.y=dash.custom_minimum_size.y
+		dash.position.y=-112 if seated else -220
 	street_label.text = street_name
 	meta_label.text = "%s · %s · %s" % [weather_name, cam_name, "DRIFT" if car.drift_setup else "GRIP"]
 	fps_label.text = "%d FPS" % Engine.get_frames_per_second()

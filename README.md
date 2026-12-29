@@ -1,11 +1,11 @@
-# Vòng Phố — Hà Nội (2 Phiên Bản: PC Native & Web Edition)
+# Vòng Phố — Hà Nội · PC Native v1.0.2 và Web Edition
 
 Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên bản độc lập** để bạn tự chọn bản phù hợp để tải về chơi ngay hoặc phát triển tiếp:
 
 | Phiên bản | Công nghệ | Điểm mạnh | Cách tải & chơi ngay |
 | --- | --- | --- | --- |
-| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | Chạy thuần card rời **60–100 FPS**, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.1.exe` tại **[Releases](https://github.com/linhcoi1559/game-ua-xe/releases)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
-| **2. Bản Web / Desktop** | **Three.js · Vite · Electron** | Chơi được trên trình duyệt (hoặc app Desktop offline), có **Garage mua/độ xe bằng VNĐ**, **Biển số 3D tùy chỉnh**, **Ghost Replay**, **6 Nhiệm vụ Hà Nội**, Vòng Hồ Gươm & Hồ Tây | Tải `VongPhoHaNoi-Web-Desktop-v1.0.1.exe` hoặc `VongPhoHaNoi-Web-Static-v1.0.1.zip` tại **[Releases](https://github.com/linhcoi1559/game-ua-xe/releases)**, hoặc giải nén repo → chạy **`CHOI-BAN-WEB.bat`** |
+| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | **Avenue Driver** với buồng lái 3D, ba gương chiếu hậu, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.2.exe` tại **[PC v1.0.2](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.2)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
+| **2. Bản Web / Desktop** | **Three.js · Vite · Electron** | Chơi được trên trình duyệt (hoặc app Desktop offline), có **Garage mua/độ xe bằng VNĐ**, **Biển số 3D tùy chỉnh**, **Ghost Replay**, **6 Nhiệm vụ Hà Nội**, Vòng Hồ Gươm & Hồ Tây | Tải `VongPhoHaNoi-Web-Desktop-v1.0.1.exe` hoặc `VongPhoHaNoi-Web-Static-v1.0.1.zip` tại **[Web v1.0.1](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.1)**, hoặc giải nén repo → chạy **`CHOI-BAN-WEB.bat`** |
 
 ---
 
@@ -13,7 +13,7 @@ Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên b�
 
 ### Tùy chọn A — Chọn đúng bản cần tải ở mục Releases *(Nhanh nhất)*
 Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/linhcoi1559/game-ua-xe/releases)** và tải file bạn muốn:
-1. **`VongPhoHaNoi-PC-Native-v1.0.1.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
+1. **`VongPhoHaNoi-PC-Native-v1.0.2.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
 2. **`VongPhoHaNoi-Web-Desktop-v1.0.1.exe`** — Bản **Web đóng gói Desktop Portable** (Windows 64-bit, mở là chơi, tự lưu save ra `%APPDATA%\VongPho-HaNoi\`).
 3. **`VongPhoHaNoi-Web-Static-v1.0.1.zip`** — Bản **Web tĩnh (`dist/`)** để đẩy thẳng lên Cloudflare Pages / Vercel / Netlify chơi trên web.
 
@@ -25,6 +25,14 @@ Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/l
 
 ---
 
+## Avenue Driver · PC Native v1.0.2
+
+Nhấn **F6** để ngồi vào ghế lái. Corsa 6S, Falco R và Strale 82 có nội thất riêng. Vô lăng, tay lái, tốc độ và cấp số thay đổi theo xe. Khi trời mưa, cần gạt hoạt động trên kính trước. Giữ **E** để nhìn gương bên phải hoặc **B** để nhìn thẳng ra sau.
+
+Ba gương dùng chung một camera phía sau, cập nhật khoảng 20 lần mỗi giây khi game chạy ở 60 FPS. Trong bản tải từ kho mã nguồn, hãy giữ `VongPhoHaNoi.exe` và `VongPhoHaNoi.pck` cùng thư mục. Bản PC tải từ GitHub Releases chỉ cần một file EXE.
+
+Bản Web và Electron giữ nguyên tại [v1.0.1](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.1). Bản PC chạy độc lập với thư mục web.
+
 ## Phím điều khiển (Bản PC Native)
 
 | Phím | Chức năng |
@@ -35,7 +43,8 @@ Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/l
 | `SHIFT` | Nitro tăng tốc |
 | `V` | Bắt đầu Đua AI 4 xe (vòng Hồ Gươm / Hồ Tây) |
 | `1` / `2` / `3` | Đổi nhanh 3 siêu xe (`Corsa 6S`, `Falco R`, `Strale 82`) |
-| `C` | Đổi góc nhìn Camera (4 góc) |
+| `C` | Chuyển qua 5 góc nhìn |
+| `F6` | Chuyển giữa buồng lái và góc sau xe |
 | `Q` / `E` / `B` | Liếc trái / Liếc phải / Nhìn phía sau |
 | `T` | Đổi thời tiết (Hoàng hôn / Đêm phố / Trời mưa / Ban ngày) |
 | `Z` / `X` | Về số / Lên số (khi bật Hộp số tay) |
@@ -70,3 +79,17 @@ game-ua-xe/
 ### Phát triển tiếp từng bản riêng biệt
 - **Phát triển Bản PC Native**: mở file `pc-native/project.godot` trong **Godot 4.4.1**, hoặc xuất lại bằng CLI (`--path pc-native --export-release`).
 - **Phát triển Bản Web**: chạy `cd web-edition`, sau đó `npm install`, `npm run dev` (hoặc `npm test`, `npm run build`, `npm run electron:build`).
+
+### Xuất và kiểm tra bản PC
+
+Từ thư mục gốc, dùng Godot 4.4.1 có Windows export templates và chạy trong PowerShell.
+
+```powershell
+godot --headless --path pc-native --import
+godot --headless --path pc-native --export-release "Windows Desktop Split" "play/VongPhoHaNoi.exe"
+New-Item -ItemType Directory -Force release-native
+godot --headless --path pc-native --export-release "Windows Desktop" "../release-native/VongPhoHaNoi-PC-Native-v1.0.2.exe"
+./tools/test-driver.ps1
+```
+
+Bộ kiểm tra mở game toàn màn hình 1920 × 1080, đo hiệu năng và lưu ảnh cùng nhật ký ở thư mục gốc. Tài nguyên đã chuyển đổi có sẵn trong `pc-native/assets/avenue/`. Xem [giấy phép Strada](pc-native/assets/avenue/STRADA-LICENSE.txt) và `tools/export-driver.mjs` nếu cần tạo lại dữ liệu buồng lái.

@@ -100,7 +100,7 @@ func _setup_rigidbody() -> void:
 	linear_damp = 0.04
 	angular_damp = 0.45
 	can_sleep = false
-	continuous_cd = OS.get_cmdline_user_args().has("--ccd-test")
+	continuous_cd = true
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, 0.34, 0.06)
 
@@ -402,7 +402,13 @@ func shift_gear(delta_gear: int) -> void:
 		current_gear = 1 if delta_gear > 0 else -1
 	_reverse_engaged = current_gear == -1
 
+var max_script_us := 0
+var last_impact_speed := 0.
+var measure := false
+
 func _physics_process(delta: float) -> void:
+	var t := Time.get_ticks_usec() if measure else 0
+	var previous_speed := speed_kmh
 	if _shift_cooldown > 0.0:
 		_shift_cooldown -= delta
 
@@ -668,3 +674,7 @@ func _physics_process(delta: float) -> void:
 		bmat.emission_energy_multiplier = 4.6 if braking_vis else (1.5 if headlights_on else 0.55)
 	if nitro_glow:
 		nitro_glow.light_energy = 4.5 if nitro_active else 0.0
+
+	if measure:
+		max_script_us = maxi(max_script_us,Time.get_ticks_usec()-t)
+		last_impact_speed = maxf(last_impact_speed,previous_speed-speed_kmh)

@@ -265,3 +265,34 @@ func get_traffic_positions() -> Array[Vector2]:
 		var p := tc.body.global_position
 		out.append(Vector2(p.x, p.z))
 	return out
+
+# Match the six nearest traffic lamp pairs in strada/lamp-field.js.
+# Reuse arrays and send zero energy for each unoccupied slot.
+var lamp_pose := PackedVector4Array()
+var lamp_power := PackedFloat32Array()
+var lamp_distance := PackedFloat32Array()
+
+func update_road_lamps(road: ShaderMaterial, center: Vector3) -> void:
+	if lamp_pose.is_empty():
+		lamp_pose.resize(6)
+		lamp_power.resize(6)
+		lamp_distance.resize(6)
+	lamp_distance.fill(70.*70.)
+	lamp_power.fill(0.)
+	if enabled:
+		for tc in cars:
+			var pos := tc.body.global_position
+			var dist := pos.distance_squared_to(center)
+			if dist >= lamp_distance[5] or absf(pos.y-center.y)>3.: continue
+			var j := 5
+			while j>0 and dist<lamp_distance[j-1]:
+				lamp_distance[j] = lamp_distance[j-1]
+				lamp_pose[j] = lamp_pose[j-1]
+				lamp_power[j] = lamp_power[j-1]
+				j-=1
+			var axis := -tc.body.global_basis.z
+			lamp_distance[j] = dist
+			lamp_pose[j] = Vector4(pos.x,pos.z,axis.x,axis.z)
+			lamp_power[j] = tc.brake_energy*(1.-smoothstep(45.,70.,sqrt(dist)))
+	road.set_shader_parameter("neighbours",lamp_pose)
+	road.set_shader_parameter("power",lamp_power)

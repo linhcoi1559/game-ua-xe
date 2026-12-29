@@ -13,6 +13,8 @@ uniform float damp;
 uniform float rain;
 uniform vec4 vehicle;
 uniform vec2 lamps;
+uniform vec4 neighbours[6];
+uniform float power[6];
 varying vec2 world_uv;
 void vertex(){
 	world_uv=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
@@ -79,6 +81,7 @@ void fragment(){
 	float side=abs(q.x);
 	float contact=(1.-smoothstep(.76,1.14,side))*(1.-smoothstep(1.742,2.351,abs(q.y)));
 	AO=1.-.79*contact;
+	EMISSION=vec3(0.);
 	if(dist<48. && (lamps.x>.0 || lamps.y>.0)){
 		float rr=side-.724+(fine+large)*.08;
 		float fall=exp(-abs(q.y+2.25)*1.46);
@@ -87,5 +90,22 @@ void fragment(){
 		float cone=smoothstep(1.1,3.8,q.y)*(1.-smoothstep(5.,34.,q.y))*exp(-rr*rr/(.27+q.y*q.y*.037));
 		vec3 head=vec3(.88,.94,1.)*.084*lamps.x*cone;
 		EMISSION=(tail*(.28+.53*moisture+.24*puddle)+head)*(.88+fine*.39)*(1.-smoothstep(34.,48.,dist));
+	}
+
+	// Small local footprints on asphalt, independent of SSR visibility.
+	if(dist<78.){
+		vec3 reflected=vec3(0.);
+		for(int i=0;i<6;i++){
+			if(power[i]<=.001) continue;
+			vec4 pose=neighbours[i];
+			vec2 v=world_uv-pose.xy;
+			if(dot(v,v)>361.) continue;
+			float f=dot(v,pose.zw);
+			float x=abs(dot(v,vec2(-pose.w,pose.z)))-.73;
+			float tail=exp(-abs(f+2.45)*.93-x*x*6.);
+			float beam=smoothstep(1.4,3.3,f)*(1.-smoothstep(5.,18.,f))*exp(-x*x/(.35+.028*f*f));
+			reflected+=vec3(.24,.007,.002)*tail*power[i]+vec3(.114,.124,.14)*beam*lamps.x*min(1.,power[i]);
+		}
+		EMISSION+=reflected*(.39+.72*moisture+.42*puddle)*clamp(.88+fine*.42,.2,1.4)*(1.-smoothstep(50.,78.,dist));
 	}
 }

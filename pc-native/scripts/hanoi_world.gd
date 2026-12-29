@@ -16,6 +16,8 @@ const TELEPORT_SPOTS := [
 	{"name": "Cầu Long Biên · Sông Hồng", "pos": Vector3(172.0, 4.4, -340.0), "yaw": -1.571},
 ]
 
+var film := ShaderMaterial.new()
+var finish_layer := CanvasLayer.new()
 var reflections := 1
 var weather_index: int = 0
 var world_env: WorldEnvironment
@@ -105,6 +107,16 @@ func _setup_environment() -> void:
 	solar.extra_cull_margin = 4096.
 	solar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(solar)
+
+	# Layer zero is drawn after the viewport and before RacingHUD (layer 1).
+	finish_layer.layer = 0
+	add_child(finish_layer)
+	var panel := ColorRect.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	finish_layer.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	film.shader = preload("res://shaders/prism.gdshader")
+	panel.material = film
 
 func _load_tex(rel_path: String) -> Texture2D:
 	if ResourceLoader.exists(rel_path):
@@ -1120,6 +1132,9 @@ func set_weather(idx: int) -> void:
 	var peak := key[key.max_axis_index()]
 	# The web sky replaces the sun with a separate lunar disc at night.
 	var source := Vector3(.42,.52,-.74).normalized() if is_night else sun
+	film.set_shader_parameter("dusk",float(is_sunset))
+	film.set_shader_parameter("night",float(is_night))
+	film.set_shader_parameter("wet",float(is_rain))
 	solar.visible = is_sunset or weather_index==3
 	rays.set_shader_parameter("sun_dir",sun)
 	rays.set_shader_parameter("dusk",float(is_sunset))
@@ -1149,8 +1164,8 @@ func set_weather(idx: int) -> void:
 		asphalt_mat.set_shader_parameter("damp", [0.22,0.77,1.,0.][weather_index])
 		asphalt_mat.set_shader_parameter("rain", 1. if is_rain else 0.)
 
-	# Overcast and moonlight need only a single near shadow map.
-	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if is_rain or is_night else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# Low sun projects long tree shadows into both cascades. Draw them once.
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if weather_index!=3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var lamps_active := is_night or is_sunset or is_rain
 	for ol in street_lamp_lights:
 		ol.visible = lamps_active

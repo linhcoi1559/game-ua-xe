@@ -15,12 +15,12 @@ void fragment(){
 	if(fade<.001)discard;
 	float open_sky=0.;
 	float jitter=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
-	for(int i=0;i<12;i++){
-		vec2 at=SCREEN_UV+delta*((float(i)+jitter)/12.);
+	for(int i=0;i<8;i++){
+		vec2 at=SCREEN_UV+delta*((float(i)+jitter)/8.);
 		open_sky+=1.-step(.000001,textureLod(depth_tex,at,0.).r);
 	}
 	float visible=1.-step(.000001,textureLod(depth_tex,sun_uv,0.).r);
-	float shaft=pow(open_sky/12.,2.)*exp(-r*4.2);
+	float shaft=pow(open_sky/8.,2.)*exp(-r*4.2);
 	float flare=visible*(.24*exp(-r*11.)+.12*exp(-abs(offset.y)*310.-abs(offset.x)*8.));
 	ALBEDO=mix(vec3(1.,.88,.66),vec3(1.,.54,.24),dusk);
 	ALPHA=fade*(.38+.62*dusk)*(.115*shaft+flare);
