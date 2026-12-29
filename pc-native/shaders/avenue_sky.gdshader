@@ -52,7 +52,11 @@ vec3 air(vec3 d,float u){
   color+=lamp*(shoulder*.15+halo*.34+halo*halo*.48)*(.46+.54*(1.-volume.r));
   float y=dot(color,vec3(.213,.715,.072));
   vec3 storm=mist*(.94+(y-.58)*.72-.22*broad);
-  color=mix(color,storm,rainCloud*.82);
+  // Cold, heavy cloud bases with a narrow bright band near the horizon.
+  float shelf=smoothstep(.01,.26,height);
+  storm*=mix(vec3(.81,.88,.90),vec3(.29,.42,.53),shelf);
+  storm*=1.04-.46*strength+.22*paths.r;
+  color=mix(color,storm,rainCloud*.96);
   vec3 excess=max(color-.78,vec3(0.));
   color=min(color,vec3(.78))+.22*excess/(.22+.92*excess);
   float disc=smoothstep(.99990,.99995,s);

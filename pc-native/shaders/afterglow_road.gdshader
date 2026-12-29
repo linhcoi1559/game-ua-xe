@@ -55,7 +55,8 @@ void fragment(){
 	float tracks=.5+.5*sin(lane*3.59+.3+shape.x*.49);
 	float wear=smoothstep(.03,1.,tracks)*smoothstep(.19,.62,lane)*(1.-gutter);
 	float water=top.g*.95+shape.y*.39+.074*fine+.083*gutter-wear*.053;
-	float puddle=smoothstep(.643,.783,water+.029*rain)*damp;
+	float puddle=smoothstep(.643-.075*rain,.783+.042*rain,water+.045*rain)*damp;
+	puddle*=1.-.31*rain*wear;
 	float moisture=damp*clamp(.28+water*.56+fine*.06+tracks*.035,0.,1.);
 	float seam=(1.-smoothstep(.003,.011,abs(shape.x+top.b*.35-.68)))*smoothstep(.45,.72,top.r);
 	vec3 base=mix(vec3(.061,.060,.059),mineral*.58,.48);
@@ -71,7 +72,7 @@ void fragment(){
 	float strength=(.26-.21*puddle)*mix(1.,.32,smoothstep(12.,70.,dist));
 	NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(bump.x*strength,1.,bump.y*strength));
 	ALBEDO=max(base,vec3(.009));
-	ROUGHNESS=clamp(mix(.50,.76,pbr_r)-.09*wear-.31*moisture-.34*puddle,.105,.85);
+	ROUGHNESS=clamp(mix(.50,.76,pbr_r)-.09*wear-.31*moisture-.29*puddle-.083*rain,.105,.85);
 	SPECULAR=.36+.17*moisture+.13*puddle;
 	METALLIC=.035+.12*puddle;
 	// Web localLight: tyre contact and twin pools aligned to the player's chassis.
@@ -85,10 +86,10 @@ void fragment(){
 	if(dist<48. && (lamps.x>.0 || lamps.y>.0)){
 		float rr=side-.724+(fine+large)*.08;
 		float fall=exp(-abs(q.y+2.25)*1.46);
-		float streak=exp(-abs(q.y+2.644)*.596-rr*rr*23.42);
+		float streak=exp(-abs(q.y+2.644)*(.596-.22*rain)-rr*rr*(23.42-8.*rain));
 		vec3 tail=vec3(1.,.026,.009)*(fall*exp(-rr*rr*4.)+.54*streak)*(.13*lamps.x+.51*lamps.y);
 		float cone=smoothstep(1.1,3.8,q.y)*(1.-smoothstep(5.,34.,q.y))*exp(-rr*rr/(.27+q.y*q.y*.037));
-		vec3 head=vec3(.88,.94,1.)*.084*lamps.x*cone;
+		vec3 head=vec3(.88,.94,1.)*(.084+.048*rain)*lamps.x*cone;
 		EMISSION=(tail*(.28+.53*moisture+.24*puddle)+head)*(.88+fine*.39)*(1.-smoothstep(34.,48.,dist));
 	}
 

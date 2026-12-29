@@ -2,6 +2,8 @@ extends Node3D
 
 # CKP3 layout, steering column and mirror optics from the local web edition.
 const BASE := "res://assets/avenue/"
+var scene_env: Environment
+var mirror_weather := -1
 var rear := SubViewport.new()
 var lens := Camera3D.new()
 var mat := ShaderMaterial.new()
@@ -86,6 +88,11 @@ func setup(world:HanoiWorld):
 	lens.near=.13
 	lens.far=146.
 	lens.current=true
+	scene_env=world.world_env.environment
+	lens.environment=scene_env.duplicate()
+	lens.environment.glow_enabled=false
+	lens.environment.ssao_enabled=false
+	lens.environment.ssr_enabled=false
 	world.solar.layers=4
 	mat.shader=preload("res://shaders/driver.gdshader")
 	var poses:=Image.create_from_data(6,771,false,Image.FORMAT_RGBAF,FileAccess.get_file_as_bytes(BASE+"grip.bin"))
@@ -113,7 +120,11 @@ func update(car:FreeRoamCar,weather:int,active:bool,delta:float):
 		visible=false
 		rear.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		return
-	var refresh:=not visible or model!=car.car_id
+	var refresh:=not visible or model!=car.car_id or mirror_weather!=weather
+	if mirror_weather!=weather:
+		mirror_weather=weather
+		for property in ["ambient_light_energy","ambient_light_color","tonemap_exposure","fog_density","fog_light_color","fog_sun_scatter"]:
+			lens.environment.set(property,scene_env.get(property))
 	visible=true
 	if model!=car.car_id:
 		model=car.car_id

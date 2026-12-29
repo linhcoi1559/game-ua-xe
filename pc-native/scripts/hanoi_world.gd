@@ -34,7 +34,8 @@ var solar := MeshInstance3D.new()
 var rays := ShaderMaterial.new()
 var halos := ShaderMaterial.new()
 var water_surfaces: Array[ShaderMaterial] = []
-var rain_particles: GPUParticles3D
+var rain_field := MultiMeshInstance3D.new()
+var rain_mat := ShaderMaterial.new()
 var expansion: HanoiExpansion
 
 # Data exposed for Minimap & live street name lookup
@@ -68,7 +69,7 @@ func _setup_environment() -> void:
 	for tex in ["luce","tramonto"]:
 		sky_mat.set_shader_parameter(tex,_load_tex("res://assets/avenue/"+tex+".webp"))
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -1083,35 +1084,31 @@ func _build_trees_multimesh(trees_raw: Array, extra_trees: Array[Vector3] = []) 
 	details.plant_shrubs(crown_mesh)
 
 func _build_rain_system() -> void:
-	rain_particles = GPUParticles3D.new()
-	rain_particles.name = "RainSystem"
-	rain_particles.amount = 1400
-	rain_particles.lifetime = 0.95
-	rain_particles.emitting = false
-	rain_particles.visibility_aabb = AABB(Vector3(-40, -10, -40), Vector3(80, 40, 80))
+	# One stable GPU batch. Only the apparent wind changes on the CPU.
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2,2)
+	rain_mat.shader = preload("res://shaders/rain_field.gdshader")
+	quad.material = rain_mat
+	var drops := MultiMesh.new()
+	drops.transform_format = MultiMesh.TRANSFORM_3D
+	drops.use_custom_data = true
+	drops.mesh = quad
+	drops.instance_count = 9200
+	var random := RandomNumberGenerator.new()
+	random.seed = 45642
+	for i in drops.instance_count:
+		drops.set_instance_transform(i,Transform3D.IDENTITY)
+		drops.set_instance_custom_data(i,Color(random.randf(),random.randf(),random.randf(),random.randf()))
+	rain_field.multimesh = drops
+	rain_field.name = "RainField"
+	rain_field.layers = 4 # Skip the tiny rear-view pass.
+	rain_field.extra_cull_margin = 4096.
+	rain_field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain_field)
 
-	var pmat := ParticleProcessMaterial.new()
-	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pmat.emission_box_extents = Vector3(32.0, 1.0, 32.0)
-	pmat.direction = Vector3(0.08, -1.0, 0.04)
-	pmat.spread = 3.0
-	pmat.initial_velocity_min = 24.0
-	pmat.initial_velocity_max = 30.0
-	rain_particles.process_material = pmat
-
-	var drop := BoxMesh.new()
-	drop.size = Vector3(0.025, 0.65, 0.025)
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.75, 0.85, 0.96, 0.35)
-	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	drop.material = dmat
-	rain_particles.draw_pass_1 = drop
-	add_child(rain_particles)
-
-func update_rain_anchor(car_pos: Vector3) -> void:
-	if rain_particles and rain_particles.emitting:
-		rain_particles.global_position = Vector3(car_pos.x, 22.0, car_pos.z)
+func update_rain_velocity(velocity: Vector3) -> void:
+	if rain_field.visible:
+		rain_mat.set_shader_parameter("velocity",velocity.limit_length(55.))
 
 func set_weather(idx: int) -> void:
 	weather_index = posmod(idx, WEATHER_NAMES.size())
@@ -1138,24 +1135,24 @@ func set_weather(idx: int) -> void:
 	solar.visible = is_sunset or weather_index==3
 	rays.set_shader_parameter("sun_dir",sun)
 	rays.set_shader_parameter("dusk",float(is_sunset))
-	halos.set_shader_parameter("strength",1. if is_night else (.42 if is_sunset or is_rain else 0.))
+	halos.set_shader_parameter("strength",1. if is_night else (.86 if is_rain else (.42 if is_sunset else 0.)))
 	for water in water_surfaces:
 		water.set_shader_parameter("rain_cloud",float(preset.rainCloud))
 		water.set_shader_parameter("dusk",float(is_sunset))
 	sun_light.basis = Basis.looking_at(-source,Vector3.UP)
 	sun_light.light_color = Color(key.x/peak,key.y/peak,key.z/peak).linear_to_srgb()
 	sun_light.light_specular = .18 if is_night else (.65 if is_sunset else 1.)
-	sun_light.light_energy = peak*(2.55 if is_night else 1.45)
+	sun_light.light_energy = peak*(2.55 if is_night else (.58 if is_rain else 1.45))
 	env.ambient_light_color = Color(preset.bounce[0],preset.bounce[1],preset.bounce[2]).linear_to_srgb()
 	env.ambient_light_sky_contribution = .58
-	env.ambient_light_energy = 1.34 if is_night else .87
-	env.fog_light_color = Color(mist.x,mist.y,mist.z)
-	env.fog_density = .0025 if is_night else .0008+.0031*float(preset.rainCloud)
+	env.ambient_light_energy = 1.34 if is_night else (.65 if is_rain else .87)
+	env.fog_light_color = Color(.38,.48,.57) if is_rain else Color(mist.x,mist.y,mist.z)
+	env.fog_density = .0025 if is_night else .0008+.0044*float(preset.rainCloud)
 	env.fog_sun_scatter = .0 if is_night or is_rain else .16
 	env.tonemap_exposure = 1.04 if is_night else (.87 if is_sunset else .81)
-	env.glow_intensity = .93 if is_night else .41
+	env.glow_intensity = .93 if is_night else (.68 if is_rain else .41)
 	env.ssr_enabled = reflections == 2 or (reflections == 1 and (is_rain or is_night))
-	var bld_glow := 0.91 if is_night else (0.23 if is_sunset or is_rain else 0.02)
+	var bld_glow := 0.91 if is_night else (.58 if is_rain else (.23 if is_sunset else .02))
 	for sm in building_shader_mats:
 		sm.set_shader_parameter("night_glow", bld_glow)
 
@@ -1169,11 +1166,10 @@ func set_weather(idx: int) -> void:
 	var lamps_active := is_night or is_sunset or is_rain
 	for ol in street_lamp_lights:
 		ol.visible = lamps_active
-		ol.light_energy = 9.1 if is_night else (2.4 if is_sunset else 3.6)
+		ol.light_energy = 9.1 if is_night else (2.4 if is_sunset else 7.4)
 	if lamp_bulb_mat:
-		lamp_bulb_mat.emission_energy_multiplier = 6.5 if is_night else (2.2 if lamps_active else 0.2)
-	if rain_particles:
-		rain_particles.emitting = is_rain
+		lamp_bulb_mat.emission_energy_multiplier = 6.5 if is_night else (4.9 if is_rain else (2.2 if lamps_active else 0.2))
+	rain_field.visible = is_rain
 
 # Preserve the old every-other-vertex sampling and tie order. Index once
 # so the HUD never scans and trims every street name during normal driving.

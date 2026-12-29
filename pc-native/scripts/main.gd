@@ -27,6 +27,7 @@ var warm_pipelines: int
 var warm_physics: int
 var sample_start: int
 var moving_frames := 0
+var cycle_rain := OS.get_cmdline_user_args().has("--cycle-rain")
 var drive_start_frame := 120
 const DRIVE_FRAMES := 900
 var _smoke_frames: int = 0
@@ -101,9 +102,52 @@ func _ready() -> void:
 			if arg.begins_with("--weather="): _apply_weather(int(arg.get_slice("=",1)))
 			if arg.begins_with("--race="): race_mgr.start_race(int(arg.get_slice("=",1)), car, camera_rig)
 
+	if DisplayServer.get_name() != "headless":
+		await _prepare_rain()
+
+# First use of the wet pass can stall the render thread. Draw it under
+# the loading screen before player input, physics and drive timing start.
+func _prepare_rain() -> void:
+	var saved_weather:=world.weather_index
+	var saved_view:=camera_rig.mode_index
+	var tree:=get_tree()
+	var was_paused:=tree.paused
+	tree.paused=true
+	var layer:=CanvasLayer.new()
+	layer.layer=100
+	add_child(layer)
+	var bg:=ColorRect.new()
+	bg.color=Color("111d27")
+	layer.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var label:=Label.new()
+	label.text="VÒNG PHỐ   /   HÀ NỘI     ·     Đang chuẩn bị đường đua…"
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size",24)
+	label.add_theme_color_override("font_color",Color("f5cc96"))
+	bg.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	camera_rig.mode_index=4
+	_apply_weather(2)
+	driver.update(car,2,true,0.)
+	camera_rig.update_camera(car,0.)
+	for frame in 3:
+		await RenderingServer.frame_post_draw
+	camera_rig.mode_index=saved_view
+	_apply_weather(saved_weather)
+	camera_rig.snap_to_car(car)
+	driver.update(car,saved_weather,saved_view==4,0.)
+	camera_rig.update_camera(car,0.)
+	await RenderingServer.frame_post_draw
+	driver.updates=0
+	layer.queue_free()
+	tree.paused=was_paused
+
 func _apply_weather(idx: int) -> void:
 	world.set_weather(idx)
 	car.wet_surface = (world.weather_index == 2)
+	car.mist.set_shader_parameter("wet",car.wet_surface)
 	var lights := world.weather_index in [0, 1, 2]
 	car.set_headlights(lights)
 	if is_instance_valid(traffic):
@@ -177,7 +221,7 @@ func _process(delta: float) -> void:
 	after_camera=Time.get_ticks_usec()
 	car_audio.update_audio(car, delta)
 	after_audio=Time.get_ticks_usec()
-	world.update_rain_anchor(car.global_position)
+	world.update_rain_velocity(car.linear_velocity)
 	world.film.set_shader_parameter("speed_fx",smoothstep(95.,245.,car.speed_kmh))
 	world.kerb.mat.set_shader_parameter("wake",Vector4(car.global_position.x,car.global_position.z,car.linear_velocity.x,car.linear_velocity.z))
 	var forward := -car.global_basis.z
@@ -211,6 +255,9 @@ func _process(delta: float) -> void:
 			if OS.get_cmdline_user_args().has("--drive-test"): Input.action_press("throttle")
 		elif _smoke_frames > 120:
 			frame_times.append(tick-previous_tick)
+			if cycle_rain and frame_times.size() in [60,240,420,600,780]:
+				_apply_weather(3 if world.weather_index==2 else 2)
+				drive_events.append("Weather frame %d mode %d" % [frame_times.size(), world.weather_index])
 			if tick-previous_tick>20000 or car.last_impact_speed>12.:
 				drive_events.append("vehicle_us %d speed_loss %.1f pos %s" % [car.max_script_us,car.last_impact_speed,car.position])
 				drive_events.append("us render %d physics %d last_tick %d cam %d audio %d traffic %d hud %d" % [physics_begin-process_end,physics_end-physics_begin,frame_start-physics_end,after_camera-frame_start,after_audio-after_camera,after_traffic-after_audio,tick-after_traffic])

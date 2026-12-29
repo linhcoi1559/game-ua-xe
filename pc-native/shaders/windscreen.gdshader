@@ -27,12 +27,16 @@ void fragment(){
 	vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.103,.0973));
 	h+=dot(h,h.yzx+33.33);
 	h=fract((h.xxy+h.yzz)*h.zyx);
-	vec2 q=(fract(p)-.5-(h.xy-.5)*.62)*vec2(1.,.83);
-	float radius=(.043+.117*h.z)*water;
+	// Vary footprint and let the heavier beads creep down between sweeps.
+	float cycle=fract(TIME*(.13+.16*h.x)+h.y);
+	float slide=smoothstep(.38,.94,cycle)*.19;
+	vec2 q=(fract(p)-.5-(h.xy-.5)*.47+vec2(.0,slide-.075))*vec2(1.,.81-.22*slide);
+	q.x+=.016*sin(q.y*25.+h.y*19.);
+	float radius=(.024+.132*h.z*h.z)*water*(1.-smoothstep(.93,1.,cycle))*smoothstep(0.,.18,cycle);
 	float d=length(q);
 	float mask=(1.-smoothstep(radius,radius+.034,d))*water*step(.3,h.z);
 	float edge=smoothstep(.5,.91,d/max(radius,.001));
 	float shine=1.-smoothstep(.01,.066,length(q-vec2(-.26,.51)*radius));
 	ALBEDO=vec3(.12,.17,.24)+vec3(.31,.37,.45)*edge+.85*shine;
-	ALPHA=mask*(.16+.27*edge+.43*shine);
+	ALPHA=mask*(.08+.16*edge+.46*shine);
 }

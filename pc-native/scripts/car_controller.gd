@@ -60,6 +60,7 @@ var track_cursor := 0
 var track_start := [Vector3.INF,Vector3.INF]
 var track_mat := ShaderMaterial.new()
 var track_time := 0.
+var mist := ShaderMaterial.new()
 var smoke_particles: Array[GPUParticles3D] = []
 var headlight_left: SpotLight3D
 var headlight_right: SpotLight3D
@@ -181,7 +182,6 @@ func _build_lights_and_particles() -> void:
 	marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marks)
 	marks.global_transform = Transform3D.IDENTITY
-	var mist := ShaderMaterial.new()
 	mist.shader = preload("res://shaders/tyre_mist.gdshader")
 	mist.set_shader_parameter("fields",load("res://assets/avenue/fields.png"))
 	# Rear tire drift smoke emitters
@@ -189,7 +189,9 @@ func _build_lights_and_particles() -> void:
 	for i in range(2):
 		var p := GPUParticles3D.new()
 		p.amount = 42
-		p.lifetime = 0.85
+		p.lifetime = 0.62
+		p.fixed_fps = 60
+		p.visibility_aabb = AABB(Vector3(-3,-2,-35),Vector3(6,6,70))
 		p.amount_ratio = 0.
 		p.emitting = true
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
