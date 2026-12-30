@@ -249,6 +249,20 @@ func facade_trim(w: float, h: float, seed_id: int):
 		box(x,h-.39,.39,.32,.064,.32,metal)
 	for floor_id in levels-1:
 		var base := 3.4+lift*floor_id
+		if floor_id>0 and module==0 and floor_id<3:
+			# Projecting Juliet balconies with turned iron rails and stone brackets.
+			for side in [-1,1]:
+				var middle:float = side*w*.25
+				var span := w*.329
+				box(middle,base+.397,.68,span+.15,.125,.91,stone)
+				for support in [-1,1]:
+					var sx:float = middle+support*span*.5
+					box(sx,base+.208,.554,.14,.138,.76,metal,-.43)
+					box(sx,base+.872,.748,.038,.067,.736,"223635")
+				for rail in [.548,1.16]:
+					box(middle,base+rail,1.11,span,.048,.047,"223635")
+				for rod in 9:
+					box(middle+span*(rod/8.-.5),base+.811,1.11,.029,.713,.036,"2d403a")
 		if floor_id>0:
 			box(0,base-.067,.38,w,.16,.43,stone)
 			box(0,base-.18,.33,w,.063,.41,metal)
@@ -286,10 +300,23 @@ func facade_trim(w: float, h: float, seed_id: int):
 	# Traditional timber terrace set back behind the cornice.
 	if module==1 and h<16.:
 		var deck := h+1.67*lift/3.4
+		# The imported parapet is set back. Carry the terrace down to the cornice.
+		box(0,(h+deck)*.5,.265,w*.88,deck-h,.23,"cab391")
+		box(0,deck-.16,.38,w*.93,.16,.48,stone)
+		for post in [-1,0,1]:
+			box(post*w*.41,(h+deck)*.5,.395,.17,deck-h,.16,stone)
+		for side in [-1,1]:
+			box(side*w*.21,(h+deck)*.5,.397,w*.324,(deck-h)*.52,.06,metal)
+			for slat in 5:
+				box(side*w*.21,h+(.28+slat*.11)*(deck-h),.451,w*.32,.049,.093,"b88a5b",.23)
 		for end in [-1,1]:
 			box(end*w*.41,deck+.67,.1,.14,1.56,.16,"704431")
 			box(end*w*.41,deck+1.37,-.34,.14,.15,1.94,"4a3628")
 		box(0,deck+1.53,-.36,w*.94,.13,1.89,"a35134",.17)
+		for rafter in 9:
+			box((rafter-4)*w*.105,deck+1.315,.482,.086,.113,.48,"613925",.17)
+		for end in [-1,1]:
+			profile(Vector2(end*w*.41,deck+.82),Vector2(end*w*.31,deck+1.39),.13,.082,"6d462d")
 		box(0,deck+1.37,.57,w*.96,.135,.11,"562e20")
 		box(0,deck+.15,.23,w*.86,.37,.26,"996e50")
 		for j in 8:
@@ -632,8 +659,36 @@ func lantern(p:Vector3):
 		for z in [-.227,.227]:
 			box(x,6.69,z,.035,.57,.035,"263a37")
 
+# Align pits to the nearest curb. Restrict additions to existing broad
+# pavements, and keep them clear of water, buildings and the road surface.
+func tree_pit(p:Vector2):
+	var nearest := INF
+	var normal := Vector2.ZERO
+	for road in roads.get(cell(p),[]):
+		if road[2]<5.: continue
+		var q := Geometry2D.get_closest_point_to_segment(p,road[0],road[1])
+		var gap:float = p.distance_to(q)-road[2]
+		if gap<nearest:
+			nearest=gap
+			normal=p.direction_to(q)
+	if nearest>2.6 or nearest<1.55 or clearance(p)<1.55: return
+	for corner in [Vector2(-.63,-.63),Vector2(-.63,.63),Vector2(.63,-.63),Vector2(.63,.63)]:
+		if not available(p+normal*corner.x+normal.orthogonal()*corner.y): return
+	orient(p,normal)
+	box(0,.11,0,1.17,.043,1.17,"493727")
+	for side in [-1,1]:
+		box(side*.615,.132,0,.083,.102,1.313,"847968")
+		box(0,.132,side*.615,1.15,.102,.083,"8c806e")
+		for i in 4:
+			var turn := Basis(Vector3.UP,i*2.4+side)
+			var size := Basis.from_scale(Vector3(.111,.081+.034*sin(p.x+i),.106))
+			shrubs.append(frame*Transform3D(turn*size,Vector3((i-1.5)*.245,.216,side*.39)))
+
 func dress(trees: Array[Vector3]):
-	for tree in trees: occupied.append(Vector2(tree.x,tree.z))
+	for tree in trees:
+		var point := Vector2(tree.x,tree.z)
+		tree_pit(point)
+		occupied.append(point)
 	var placed: Array[Vector2] = []
 	for candidate in candidates:
 		var p: Vector2 = candidate[0]
@@ -669,15 +724,21 @@ func dress(trees: Array[Vector3]):
 				box(0,.6,i*.13-.2,1.77,.075,.11,"975631")
 				box(0,.72+i*.11,.22,1.77,.085,.055,"b87849")
 		else:
-			box(0,.32,0,2.05,.51,.78,"8b7863")
+			var facing: String = ["82614d","a49073","836e59","6d5c4b","857666","785844","705746"][kind]
+			box(0,.32,0,2.05,.51,.78,facing)
+			for side in [-1,1]:
+				box(side*.92,.343,0,.117,.324,.823,"b6a88b")
+				box(0,.338,side*.396,1.69,.22,.03,"59473b" if kind%2 else "968269")
+			if kind%2==0:
+				vine(.55,.784,-.42,kind+int(p.x))
 			box(0,.58,0,2.13,.1,.83,"cfb896")
 			box(0,.14,0,2.14,.11,.85,"57483d")
 			box(0,.493,0,2.07,.052,.805,"b99c76")
 			for i in 9:
-				var h := .28+.24*sin(i*7+p.x)
+				var h := .23+.17*sin(i*7+p.x)+.09*cos(p.y*1.5)
 				var rot := Basis(Vector3.UP,i*2.4)
-				var scale := Basis.from_scale(Vector3(.26,.24+h*.29,.26))
-				shrubs.append(frame*Transform3D(rot*scale,Vector3((i-4)*.21,.68+h*.45,.108*sin(i*3.7))))
+				var scale := Basis.from_scale(Vector3(.247,.182+h*.31,.247))
+				shrubs.append(frame*Transform3D(rot*scale,Vector3((i-4)*.21,.695+h*.48,.15*sin(i*3.7))))
 
 	lots.clear()
 	candidates.clear()
@@ -689,7 +750,7 @@ func plant_shrubs(mesh: QuadMesh):
 	# A single city-wide bounding box previously forced every leaf card into
 	# the main and mirror passes. Keep foliage static in independent cells.
 	var gardens := {}
-	var palette := [Color(.085,.215,.062),Color(.14,.27,.07),Color(.24,.34,.074),Color(.064,.18,.095)]
+	var palette := [Color(.043,.143,.045),Color(.069,.197,.065),Color(.164,.236,.058),Color(.031,.124,.072)]
 	for shrub in shrubs:
 		var origin := shrub.origin
 		var key := Vector2i(floori(origin.x/48.),floori(origin.z/48.))

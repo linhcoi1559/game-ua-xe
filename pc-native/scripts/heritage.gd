@@ -69,7 +69,10 @@ func plant(root:Node3D, points:Array[Vector3]):
 		var species := rng.randi_range(0,2)
 		var size := rng.randf_range(.46,.65)
 		var turn := Basis(Vector3.UP,rng.randf()*TAU)
-		var t := Transform3D(turn.scaled(Vector3.ONE*size),points[i])
+		# Keep the root on its survey point and use identical proportions at each LOD.
+		var breadth := 1.08+.14*sin(i*1.93)
+		var height := 1.07+.10*sin(i*.73)
+		var t := Transform3D(turn.scaled(Vector3(breadth,height,breadth)*size),points[i])
 		for tier in 2:
 			var tree := MeshInstance3D.new()
 			tree.mesh = meshes[species*2+tier]
@@ -79,8 +82,8 @@ func plant(root:Node3D, points:Array[Vector3]):
 			root.add_child(tree)
 		var card := MeshInstance3D.new()
 		card.mesh = quad
-		card.position = points[i]-Vector3.UP*size
-		card.scale = Vector3(14.4*size,(20. if species==2 else 17.4)*size,1)
+		card.position = points[i]-Vector3.UP*size*height
+		card.scale = Vector3(14.4*size*breadth,(20. if species==2 else 17.4)*size*height,1)
 		card.set_instance_shader_parameter("species_tile",float(species*4+i%4))
 		card.visibility_range_begin = 57.
 		card.visibility_range_end = 245.

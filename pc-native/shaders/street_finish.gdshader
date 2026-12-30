@@ -26,6 +26,18 @@ void fragment(){
 		vec3 surface=texture(grain,uv*.53).rgb;
 		vec3 slab=texture(stone,uv*.32).rgb;
 		ALBEDO=COLOR.rgb*(world.y<.14?(.5+slab*1.62):(.68+.81*surface));
+		// Staggered granite courses with filtered joints on the upper sidewalk.
+		if(world.y>.09 && world.y<.11 && axis.y>.9){
+			vec2 paving=UV*vec2(3.,5.);
+			vec2 footprint=min(vec2(.45),fwidth(paving));
+			paving.x+=.5*mod(floor(paving.y),2.);
+			float variation=fract(dot(floor(paving),vec2(.161,.407))+shop_seed);
+			vec2 rim=.5-abs(fract(paving)-.5);
+			vec2 seal=smoothstep(vec2(.002),.018+footprint*.59,rim);
+			float joint=1.-min(seal.x,seal.y);
+			ALBEDO*=mix(vec3(.82,.89,.94),vec3(1.32,1.25,1.09),variation);
+			ALBEDO*=1.-.49*joint*(1.-smoothstep(.08,.34,max(footprint.x,footprint.y)));
+		}
 		// Ground contact, weather streaks and recessed edges on plaster.
 		float runoff=texture(grain,uv*vec2(1.28,.125)).r;
 		ALBEDO*=mix(.61,1.,smoothstep(.13,.79,world.y+runoff*.28))+.12*runoff;

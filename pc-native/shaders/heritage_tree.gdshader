@@ -5,13 +5,22 @@ uniform sampler2D bark : filter_linear_mipmap, repeat_enable;
 uniform sampler2D treeline : filter_linear_mipmap, repeat_disable;
 uniform bool distant=false;
 instance uniform float species_tile;
-varying float tint;
+varying flat float tint;
+varying float blossom;
 varying float crown;
 varying vec3 radial;
 void vertex(){
 	vec3 center=MODEL_MATRIX[3].xyz;
 	tint=fract(dot(center.xz,vec2(.193,.467)));
 	crown=smoothstep(3.2,13.5,VERTEX.y);
+	// Patchy clusters of flowers at the outer tips, stable in local tree space.
+	blossom=0.;
+	if(!distant){
+		vec3 branch=VERTEX;
+		float wave=sin(dot(branch,vec3(1.7,.96,-1.4)))+.61*cos(dot(branch,vec3(.54,2.1,1.82)));
+		blossom=smoothstep(.1,1.18,wave)*smoothstep(5.,10.,branch.y);
+		VERTEX.xz+=vec2(.67,-.47)*crown*(tint-.5);
+	}
 	radial=mat3(VIEW_MATRIX)*normalize(mat3(MODEL_MATRIX)*vec3(VERTEX.x,2.2+VERTEX.y*.13,VERTEX.z));
 	if(distant){
 		vec3 right=normalize(vec3(INV_VIEW_MATRIX[0].x,0.,INV_VIEW_MATRIX[0].z));
@@ -28,10 +37,10 @@ void fragment(){
 	ALPHA=1.;
 	ALPHA_SCISSOR_THRESHOLD=distant?.38:.325;
 	if(distant || UV2.x>1.5){
-		vec4 leaf=distant?texture(treeline,UV):texture(botany,UV,-.45);
+		vec4 leaf=distant?texture(treeline,UV):texture(botany,UV,-.18);
 		ALPHA=leaf.a;
 		float shade=distant?.86:(.42+.58*COLOR.r)*COLOR.g*2.;
-		ALBEDO=pow(leaf.rgb,vec3(1.34))*mix(vec3(.55,.82,.54),vec3(.93,.91,.57),tint)*shade;
+		ALBEDO=pow(leaf.rgb,vec3(1.34))*mix(vec3(.39,.66,.49),vec3(.72,.72,.45),tint)*shade;
 		if(distant){
 			NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
 			ALBEDO*=.72;
@@ -41,7 +50,13 @@ void fragment(){
 			NORMAL=normalize(radial+.29*NORMAL*(FRONT_FACING?1.:-1.));
 			BACKLIGHT=ALBEDO*vec3(.36,.43,.19);
 		}
-		EMISSION=ALBEDO*.085;
+		// Violet and coral flowering trees interspersed with evergreen species.
+		if(tint>.72){
+			vec3 petals=tint>.92?vec3(.76,.095,.039):vec3(.55,.205,.545);
+			float coverage=distant?.22:blossom;
+			ALBEDO=mix(ALBEDO,petals*(.39+leaf.g)*shade,coverage*.91);
+		}
+		EMISSION=ALBEDO*.068;
 	}else{
 		vec4 grain=texture(bark,UV);
 		vec3 wood=mix(vec3(.055,.031,.017),vec3(.23,.17,.11),grain.a);

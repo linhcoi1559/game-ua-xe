@@ -21,8 +21,12 @@ void fragment(){
 		vec2 bud=uv*9.;
 		vec2 cell=floor(bud);
 		float seed=fract(dot(cell,vec2(.183,.329)));
-		float bloom=step(.71,seed)*smoothstep(.24,.57,sunward)*(1.-smoothstep(.18,.29,length(fract(bud)-.5)));
-		ALBEDO=mix(ALBEDO,mix(vec3(.95,.112,.23),vec3(1.,.61,.21),step(.89,seed)),bloom);
+		vec2 petal=fract(bud)-.5;
+		float radius=length(petal);
+		float edge=.205+.045*cos(5.*atan(petal.y,petal.x+.00001));
+		float bloom=step(.54,seed)*smoothstep(.22,.51,sunward)*(1.-smoothstep(edge-.05,edge+.04,radius));
+		ALBEDO=mix(ALBEDO,mix(vec3(.91,.058,.189),vec3(1.,.64,.31),step(.81,seed)),bloom);
+		ALBEDO=mix(ALBEDO,vec3(1.,.62,.19),bloom*(1.-smoothstep(.04,.093,radius)));
 	}
 	EMISSION=ALBEDO*.074;
 	ROUGHNESS=.94;
