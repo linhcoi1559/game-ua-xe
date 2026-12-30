@@ -94,7 +94,7 @@ void fragment() {
 			float pool=exp(-6.2*distance(pane,vec2(.26+.43*room,.67)));
 			EMISSION=(1.-shade)*(.52+.98*pool+.51*pane.y)*mix(vec3(1.,.61,.29),vec3(.72,.81,.93),step(.84,room))*night_glow*step(.43,room)*(.18+.57*room)*open_pane*reveal*(1.-curtain*.72);
 			vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
-			vec3 reflected=city_glass(v_world,normalize(v_normal),eye,room);
+			vec3 reflected=city_glass(CAMERA_POSITION_WORLD,v_world,normalize(v_normal),eye,room);
 			EMISSION+=reflected*open_pane*reveal*(office?1.08:.65)*(1.-.42*shade);
 			ALBEDO*=1.-.44*open_pane;
 		}else{
@@ -214,7 +214,7 @@ void fragment() {
 	if(in_window && length(VERTEX)<135.){
 		vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
 		float mask=(1.-bars)*(.94-.41*drape)*(1.-smoothstep(91.,135.,length(VERTEX)));
-		EMISSION+=city_glass(v_world,normalize(v_normal),eye,lit_seed)*mask;
+		EMISSION+=city_glass(CAMERA_POSITION_WORLD,v_world,normalize(v_normal),eye,lit_seed)*mask;
 		ALBEDO*=1.-.56*mask;
 	}
 	}

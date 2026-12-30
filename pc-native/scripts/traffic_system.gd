@@ -10,6 +10,7 @@ const TRAFFIC_COLORS := [
 ]
 
 class TrafficCar:
+	var paint: Color
 	var body: AnimatableBody3D
 	var model_root: Node3D
 	var route: Array[Vector3]
@@ -80,6 +81,7 @@ func _load_assets() -> void:
 
 func _spawn_traffic_car(car_idx: int, hex_color: String, _rng: RandomNumberGenerator) -> TrafficCar:
 	var tc := TrafficCar.new()
+	tc.paint=Color.html(hex_color).srgb_to_linear()
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
 	body.collision_layer = 1
@@ -279,13 +281,28 @@ var lamp_pose := PackedVector4Array()
 var lamp_power := PackedFloat32Array()
 var lamp_distance := PackedFloat32Array()
 
-func update_road_lamps(road: ShaderMaterial, center: Vector3) -> void:
+# Slot zero is the player. Reuse the road lamp ordering for the other six.
+var glass_pose := PackedVector4Array()
+var glass_paint := PackedVector4Array()
+var glass_signal := PackedVector4Array()
+
+func update_road_lamps(road: ShaderMaterial, player: FreeRoamCar, panes: Array[ShaderMaterial]) -> void:
+	var center := player.global_position
 	if lamp_pose.is_empty():
+		glass_pose.resize(7)
+		glass_paint.resize(7)
+		glass_signal.resize(7)
 		lamp_pose.resize(6)
 		lamp_power.resize(6)
 		lamp_distance.resize(6)
 	lamp_distance.fill(70.*70.)
 	lamp_power.fill(0.)
+	glass_signal.fill(Vector4.ZERO)
+	var forward := -player.global_basis.z
+	var paint := player.current_paint_color.srgb_to_linear()
+	glass_pose[0]=Vector4(center.x,center.z,forward.x,forward.z)
+	glass_paint[0]=Vector4(paint.r,paint.g,paint.b,center.y)
+	glass_signal[0]=Vector4(1.,float(player.headlights_on),float(player.braking_vis),0.)
 	if enabled:
 		for tc in cars:
 			var pos := tc.body.global_position
@@ -296,10 +313,19 @@ func update_road_lamps(road: ShaderMaterial, center: Vector3) -> void:
 				lamp_distance[j] = lamp_distance[j-1]
 				lamp_pose[j] = lamp_pose[j-1]
 				lamp_power[j] = lamp_power[j-1]
+				glass_signal[j+1]=glass_signal[j]
+				glass_paint[j+1]=glass_paint[j]
 				j-=1
 			var axis := -tc.body.global_basis.z
 			lamp_distance[j] = dist
 			lamp_pose[j] = Vector4(pos.x,pos.z,axis.x,axis.z)
 			lamp_power[j] = tc.brake_energy*(1.-smoothstep(45.,70.,sqrt(dist)))
+			glass_paint[j+1]=Vector4(tc.paint.r,tc.paint.g,tc.paint.b,pos.y)
+			glass_signal[j+1]=Vector4(1.,float(headlights_on),float(tc.brake_energy>2.),0.)
+	for i in 6: glass_pose[i+1]=lamp_pose[i]
+	for mat in panes:
+		mat.set_shader_parameter("glass_pose",glass_pose)
+		mat.set_shader_parameter("glass_paint",glass_paint)
+		mat.set_shader_parameter("glass_signal",glass_signal)
 	road.set_shader_parameter("neighbours",lamp_pose)
 	road.set_shader_parameter("power",lamp_power)

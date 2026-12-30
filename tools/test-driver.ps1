@@ -1,7 +1,7 @@
 # Run from repository root. Cycle tests measure real frames including first rain.
 param([switch]$RainOnly, [switch]$DayOnly, [switch]$NightOnly, [switch]$Split)
 $ErrorActionPreference = 'Stop'
-$exe = if ($Split) { './pc-native/play/VongPhoHaNoi.exe' } else { './release-native/VongPhoHaNoi-PC-Native-v1.0.11.exe' }
+$exe = if ($Split) { './pc-native/play/VongPhoHaNoi.exe' } else { './release-native/VongPhoHaNoi-PC-Native-v1.0.12.exe' }
 
 function Invoke-DriverCapture($name,$mode,$weather,$vehicle=0,$extra='--still',$spot=0) {
     $cycle = $extra -eq '--cycle-rain'
@@ -23,6 +23,13 @@ function Invoke-DriverCapture($name,$mode,$weather,$vehicle=0,$extra='--still',$
     }
     if ($cycle -and (@($lines -match '^Weather frame').Count -ne 5 -or !($lines -match 'Average FPS'))) {
         throw "Incomplete transition test in $log"
+    }
+    # A physics escape can leave only sky in view, invalidating the GPU sample.
+    $summary = $lines -match '^SMOKE_OK ' | Select-Object -Last 1
+    if ($summary -notmatch 'pos=\(([-.0-9]+), ([-.0-9]+), ([-.0-9]+)\)' -or
+        [Math]::Abs([double]$Matches[2]) -gt 50 -or
+        ($lines -match '^Frame \d+ ms [\d.]+ km/h (?:[6-9]\d{2}|\d{4,})(?:\.| )')) {
+        throw "Invalid drive position or speed. Inspect $log before reporting FPS."
     }
     "$name OK"
     $lines -match 'Average FPS|FPS limit|MIRROR'

@@ -230,7 +230,7 @@ func _process(delta: float) -> void:
 	world.asphalt_mat.set_shader_parameter("vehicle",Vector4(car.global_position.x,car.global_position.z,forward.x,forward.z))
 	world.asphalt_mat.set_shader_parameter("lamps",Vector2(float(car.headlights_on),float(car.braking_vis)))
 	traffic.update_traffic(car, delta)
-	traffic.update_road_lamps(world.asphalt_mat,car.global_position)
+	traffic.update_road_lamps(world.asphalt_mat,car,world.glass_materials)
 	after_traffic=Time.get_ticks_usec()
 	race_mgr.update_race(car, delta)
 

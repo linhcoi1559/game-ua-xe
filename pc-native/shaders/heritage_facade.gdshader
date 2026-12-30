@@ -118,7 +118,7 @@ void fragment(){
 		METALLIC=.32;
 		EMISSION=(1.-grille)*mix(vec3(1.,.55,.23),vec3(.81,.84,.76),step(.81,seed))*night_glow*step(.34,seed)*(.14+.36*seed+.85*lamp+1.44*pendant)*(.5+.5*jamb)*(1.-blind)*(1.-.72*furniture)*(1.-drape)*(.98-.54*side)*smoothstep(.0,.16,pane.y);
 		float clear=(1.-grille)*(1.-frame)*jamb*(1.-.63*veil);
-		EMISSION+=city_glass(pos,facing,sight,seed)*clear*.76;
+		EMISSION+=city_glass(CAMERA_POSITION_WORLD,pos,facing,sight,seed)*clear*.76;
 		ALBEDO*=1.-.52*clear;
 	}
 }

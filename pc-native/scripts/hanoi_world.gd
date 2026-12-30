@@ -49,6 +49,34 @@ const SAMPLE_CELL := 40.
 var street_polylines: Array = [] # Array of {name: String, width: float, pts: PackedVector2Array}
 var park_polygons: Array = []
 
+# Half-metre map of the actual surveyed lots. Rasterize once, including
+# concave lots, with the same final heights and colours used by the meshes.
+var glass_lots := Image.create(1536,1536,false,Image.FORMAT_RGBA8)
+var glass_materials: Array[ShaderMaterial] = []
+
+func record_lot(poly:PackedVector2Array,h:float,tint:Color):
+	var bounds := Rect2(poly[0],Vector2.ZERO)
+	var major := Vector2.ZERO
+	for i in poly.size():
+		bounds=bounds.expand(poly[i])
+		var edge := poly[i]-poly[i-1]
+		if edge.length_squared()>major.length_squared(): major=edge
+	var ink := Color(h/70.,tint.r,tint.b,fposmod(major.angle(),PI)/PI)
+	var crossings: Array[float] = []
+	for row in range(maxi(0,ceili(bounds.position.y*2.+639.5)),mini(1536,ceili(bounds.end.y*2.+639.5))):
+		var y := (row-639.5)*.5
+		crossings.clear()
+		for i in poly.size():
+			var a := poly[i-1]
+			var b := poly[i]
+			if (a.y>y)!=(b.y>y):
+				crossings.append(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y))
+		crossings.sort()
+		for j in range(1,crossings.size(),2):
+			var start := maxi(0,ceili(crossings[j-1]*2.+639.5))
+			var end := mini(1536,ceili(crossings[j]*2.+639.5))
+			if end>start: glass_lots.fill_rect(Rect2i(start,row,end-start,1),ink)
+
 var details := preload("res://scripts/streetscape.gd").new()
 
 func _ready() -> void:
@@ -202,6 +230,12 @@ func _load_and_build_hanoi() -> void:
 		_build_trees_multimesh(survey.get("trees", []), expansion.extra_tree_positions)
 	_build_landmarks(frontages if frontages is Dictionary else {})
 	details.finish()
+	var lots_texture := ImageTexture.create_from_image(glass_lots)
+	glass_lots=null
+	for mat in building_shader_mats:
+		if mat.shader.resource_path.get_file() in ["hanoi_building.gdshader","heritage_facade.gdshader","street_finish.gdshader"]:
+			glass_materials.append(mat)
+			mat.set_shader_parameter("glass_lots",lots_texture)
 	details.bind_lights(asphalt_mat,street_lamp_lights)
 
 func _build_hoan_kiem_lake(hmap: Dictionary) -> void:
@@ -679,6 +713,7 @@ func _build_buildings(buildings_raw: Array) -> void:
 		else:
 			style_idx = abs(bid) % 3
 
+		record_lot(poly,h,style_colors[style_idx])
 		details.roof_terrace(poly,h,bid,Vector2(cx,cz))
 		details.facade(poly,h,bid)
 		var st := wall_sts[style_idx]
