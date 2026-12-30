@@ -208,7 +208,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var near_westlake := car.global_position.x < -220.0 and car.global_position.z < -220.0
 		race_mgr.start_race(1 if near_westlake else 0, car, camera_rig)
 
-func _physics_process(_delta:float):
+func _physics_process(delta:float):
+	# Give Jolt one kinematic target per physics tick, even on slow frames.
+	traffic.update_traffic(car,delta)
+	race_mgr.update_race(car,delta)
 	if not _smoke_screenshot_path.is_empty():
 		if physics_begin==0: physics_begin = Time.get_ticks_usec()
 		physics_end = Time.get_ticks_usec()
@@ -229,10 +232,8 @@ func _process(delta: float) -> void:
 	var forward := -car.global_basis.z
 	world.asphalt_mat.set_shader_parameter("vehicle",Vector4(car.global_position.x,car.global_position.z,forward.x,forward.z))
 	world.asphalt_mat.set_shader_parameter("lamps",Vector2(float(car.headlights_on),float(car.braking_vis)))
-	traffic.update_traffic(car, delta)
 	traffic.update_road_lamps(world.asphalt_mat,car,world.glass_materials)
 	after_traffic=Time.get_ticks_usec()
-	race_mgr.update_race(car, delta)
 
 	_street_poll_timer -= delta
 	if _street_poll_timer <= 0.0:
@@ -279,6 +280,7 @@ func _process(delta: float) -> void:
 		process_end=Time.get_ticks_usec()
 		if _smoke_frames == 120 + DRIVE_FRAMES:
 			for event in drive_events: print(event)
+			print("Impact spikes: ",car.spike_count," recoveries: ",car.recovery_count)
 			print("Tyre segments: ",car.track_cursor)
 			print("New draw pipelines: ",int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))-warm_pipelines," physics ticks: ",Engine.get_physics_frames()-warm_physics)
 			print("Window: ",get_window().size," scale: ",get_viewport().scaling_3d_scale)

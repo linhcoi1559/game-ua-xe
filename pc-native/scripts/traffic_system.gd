@@ -11,6 +11,7 @@ const TRAFFIC_COLORS := [
 
 class TrafficCar:
 	var paint: Color
+	var model_id: int
 	var body: AnimatableBody3D
 	var model_root: Node3D
 	var route: Array[Vector3]
@@ -63,6 +64,7 @@ func setup(world: HanoiWorld) -> void:
 			tc.cur_speed = tc.base_speed
 			tc.lane_offset = 2.5 if (k % 2 == 0) else 2.8
 			_sample_route(tc)
+			tc.body.global_transform=Transform3D(Basis.looking_at(tc.direction),tc.position)
 			cars.append(tc)
 
 func _load_assets() -> void:
@@ -81,10 +83,11 @@ func _load_assets() -> void:
 
 func _spawn_traffic_car(car_idx: int, hex_color: String, _rng: RandomNumberGenerator) -> TrafficCar:
 	var tc := TrafficCar.new()
+	tc.model_id=car_idx
 	tc.paint=Color.html(hex_color).srgb_to_linear()
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
-	body.collision_layer = 1
+	body.collision_layer = 2 # Solid to the chassis, excluded from suspension rays.
 	body.collision_mask = 1
 
 	var col := CollisionShape3D.new()
@@ -203,9 +206,26 @@ func _sample_route(tc: TrafficCar) -> void:
 	var t := clampf((tc.progress-start)/maxf(.01,tc.segment_ends[i]-start),0.,1.)
 	var a := tc.route[i]
 	var b := tc.route[(i+1)%tc.route.size()]
-	tc.direction = (b-a).normalized()
+	tc.direction = lane_heading(tc.route,i,t,7.)
 	var right := Vector3(-tc.direction.z,0.,tc.direction.x).normalized()
 	tc.position = a.lerp(b,t)+right*tc.lane_offset
+
+# Blend the lane normal as well as the heading. A hard waypoint switch
+# otherwise moves a 2.5 m offset collider several metres in one Jolt step.
+static func lane_heading(route:Array[Vector3],i:int,t:float,radius:float) -> Vector3:
+	var n := route.size()
+	var a := route[i]
+	var b := route[(i+1)%n]
+	var length := a.distance_to(b)
+	var direction := a.direction_to(b)
+	var span := minf(.5*length,radius)
+	var from_end := t>.5
+	var dist := length*(1.-t if from_end else t)
+	if dist>=span: return direction
+	var other := b.direction_to(route[(i+2)%n]) if from_end else route[(i+n-1)%n].direction_to(a)
+	if other.is_zero_approx(): return direction
+	var weight := .5*(1.-dist/span)
+	return direction.slerp(other,smoothstep(0.,1.,weight)).normalized()
 
 var body_positions := PackedVector3Array()
 
@@ -250,10 +270,8 @@ func update_traffic(player_car: FreeRoamCar, delta: float) -> void:
 		_sample_route(tc)
 		var npos := tc.position
 		var ndir := tc.direction
-		var look_target := npos + ndir
-		tc.body.global_position = npos
 		if ndir.length_squared() > 0.001:
-			tc.body.look_at(look_target, Vector3.UP)
+			tc.body.global_transform=Transform3D(Basis.looking_at(ndir),npos)
 
 		body_positions[i] = tc.body.global_position
 		var spin := (tc.cur_speed / 0.35) * delta
@@ -302,7 +320,7 @@ func update_road_lamps(road: ShaderMaterial, player: FreeRoamCar, panes: Array[S
 	var paint := player.current_paint_color.srgb_to_linear()
 	glass_pose[0]=Vector4(center.x,center.z,forward.x,forward.z)
 	glass_paint[0]=Vector4(paint.r,paint.g,paint.b,center.y)
-	glass_signal[0]=Vector4(1.,float(player.headlights_on),float(player.braking_vis),0.)
+	glass_signal[0]=Vector4(1.,float(player.headlights_on),float(player.braking_vis),float(player.car_id))
 	if enabled:
 		for tc in cars:
 			var pos := tc.body.global_position
@@ -321,7 +339,7 @@ func update_road_lamps(road: ShaderMaterial, player: FreeRoamCar, panes: Array[S
 			lamp_pose[j] = Vector4(pos.x,pos.z,axis.x,axis.z)
 			lamp_power[j] = tc.brake_energy*(1.-smoothstep(45.,70.,sqrt(dist)))
 			glass_paint[j+1]=Vector4(tc.paint.r,tc.paint.g,tc.paint.b,pos.y)
-			glass_signal[j+1]=Vector4(1.,float(headlights_on),float(tc.brake_energy>2.),0.)
+			glass_signal[j+1]=Vector4(1.,float(headlights_on),float(tc.brake_energy>2.),float(tc.model_id))
 	for i in 6: glass_pose[i+1]=lamp_pose[i]
 	for mat in panes:
 		mat.set_shader_parameter("glass_pose",glass_pose)

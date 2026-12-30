@@ -358,14 +358,43 @@ func _build_quan_thanh_temple(pos: Vector3) -> void:
 	g.add_child(r1)
 	add_child(g)
 
+# Surveyed streets extend east to x=358.8. Keep the quay beyond the
+# carriageway and below the ramp (deck height at the east bank > 4 m).
+const RIVER := Rect2(370.,-1220.,290.,1800.)
+
+func _build_quay(x:float):
+	var body:=StaticBody3D.new()
+	body.collision_layer=4 # chassis only, never a wheel support
+	body.position=Vector3(x,.68,RIVER.get_center().y)
+	var collider:=CollisionShape3D.new()
+	var shape:=BoxShape3D.new()
+	shape.size=Vector3(.84,1.48,RIVER.size.y)
+	collider.shape=shape
+	body.add_child(collider)
+	for cap in [false,true]:
+		var piece:=MeshInstance3D.new()
+		var mesh:=BoxMesh.new()
+		mesh.size=Vector3(.96,.16,RIVER.size.y) if cap else shape.size
+		var material:=StandardMaterial3D.new()
+		material.albedo_color=Color("c5b398" if cap else "796f65")
+		material.albedo_texture=load("res://assets/pbr/concrete_pavement_02_diff.jpg")
+		material.uv1_triplanar=true
+		material.uv1_world_triplanar=true
+		mesh.material=material
+		piece.mesh=mesh
+		piece.position.y=.76 if cap else 0.
+		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(piece)
+	add_child(body)
+
 func _build_long_bien_bridge() -> void:
 	# Sông Hồng (Red River) water plane east of Hoàn Kiếm
 	var river := MeshInstance3D.new()
 	river.name = "SongHongRiver"
 	var rpm := PlaneMesh.new()
-	rpm.size = Vector2(440.0, 1800.0)
+	rpm.size = RIVER.size
 	river.mesh = rpm
-	river.position = Vector3(445.0, 0.02, -320.0)
+	river.position = Vector3(RIVER.get_center().x, 0.02, RIVER.get_center().y)
 	var rmat := ShaderMaterial.new()
 	rmat.shader = _water_shader
 	water_surfaces.append(rmat)
@@ -376,8 +405,10 @@ func _build_long_bien_bridge() -> void:
 
 	# Add river polygon to minimap
 	extra_water_polygons.append(PackedVector2Array([
-		Vector2(240, -1100), Vector2(650, -1100), Vector2(650, 450), Vector2(240, 450)
+		RIVER.position, Vector2(RIVER.end.x,RIVER.position.y), RIVER.end, Vector2(RIVER.position.x,RIVER.end.y)
 	]))
+	_build_quay(RIVER.position.x)
+	_build_quay(RIVER.end.x)
 
 	# Cầu Long Biên: real 3D arched deck + smooth ramps with Jolt collision!
 	# West ramp: x = 120 -> 235 (y = 0 -> 8.2m), Main span: x = 235 -> 605 (y = 8.2m), East ramp: x = 605 -> 720 (y = 8.2 -> 0m)

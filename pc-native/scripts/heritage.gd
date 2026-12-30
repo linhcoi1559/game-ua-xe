@@ -86,6 +86,7 @@ func plant(root:Node3D, points:Array[Vector3]):
 		card.position = points[i]-Vector3.UP*size*height
 		card.scale = Vector3(14.4*size*breadth,(20. if species==2 else 17.4)*size*height,1)
 		card.set_instance_shader_parameter("species_tile",float(species*4+i%4))
+		root.index_tree(card,i,species*4+i%4)
 		card.visibility_range_begin = 57.
 		card.visibility_range_end = 245.
 		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

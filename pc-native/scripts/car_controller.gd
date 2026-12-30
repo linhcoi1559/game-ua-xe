@@ -101,6 +101,7 @@ func _setup_rigidbody() -> void:
 	linear_damp = 0.04
 	angular_damp = 0.45
 	can_sleep = false
+	collision_mask = 7 # Roads, AI bodies and river quays. Wheel rays only sample layer 1.
 	continuous_cd = true
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, 0.34, 0.06)
@@ -385,11 +386,56 @@ func _track_wheels(active:bool,delta:float) -> void:
 		track_cursor=(track_cursor+1)%TRACK_CAPACITY
 		track_start[side]=point
 
+# Remember the last supported pose, not the impact point. The bridge
+# reaches 8.2 m. The height guard is relative to the last road surface.
+var safe_pose := Transform3D.IDENTITY
+var safe_valid := false
+var recovery_count := 0
+var spike_count := 0
+var prior_mps := 0.
+
+func _outside_map(pos:Vector3) -> bool:
+	# The physics ground plane is infinite. Only Long Biên crosses this river.
+	if HanoiExpansion.RIVER.has_point(Vector2(pos.x,pos.z)):
+		return absf(pos.z+340.)>8.5 or pos.y<2.5
+	return pos.x < -970. or pos.x>890. or pos.z < -940. or pos.z>540.
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var pose := state.transform
+	var v := state.linear_velocity
+	var spin := state.angular_velocity
+	if safe_valid and (not pose.is_finite() or not v.is_finite() or not spin.is_finite() or
+			_outside_map(pose.origin) or absf(pose.origin.y-safe_pose.origin.y)>10. or pose.origin.distance_squared_to(safe_pose.origin)>22500.):
+		state.transform=safe_pose
+		state.linear_velocity=Vector3.ZERO
+		state.angular_velocity=Vector3.ZERO
+		track_start.fill(Vector3.INF)
+		wheel_prev_compression.fill(0.)
+		prior_mps=0.
+		recovery_count+=1
+		return
+	# A collision may reverse direction or lose energy, but cannot add
+	# hundreds of km/h in 1/120 s. Leave ordinary braking and drift alone.
+	if v.length()>prior_mps+28. or absf(v.y)>12. or spin.length_squared()>144.:
+		v=v.limit_length(prior_mps+12.)
+		v.y=clampf(v.y,-12.,9.)
+		state.linear_velocity=v
+		state.angular_velocity=spin.limit_length(10.)
+		spike_count+=1
+	prior_mps=v.length()
+	if grounded_wheels>=3 and pose.basis.y.y>.9 and absf(v.y)<1.25 and spin.length_squared()<4.:
+		safe_pose=pose
+		safe_valid=true
+
 func teleport_to(pos: Vector3, yaw_rad: float) -> void:
 	track_start.fill(Vector3.INF)
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	global_transform = Transform3D(Basis.from_euler(Vector3(0.0, yaw_rad, 0.0)), pos + Vector3(0.0, 0.45, 0.0))
+	safe_pose=global_transform
+	safe_valid=true
+	prior_mps=0.
+	wheel_prev_compression.fill(0.)
 	current_gear = 1
 	rpm = 1000.0
 	_reverse_engaged = false

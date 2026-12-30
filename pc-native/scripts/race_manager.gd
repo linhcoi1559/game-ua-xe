@@ -155,7 +155,7 @@ func _spawn_rival(rd: Dictionary) -> RivalCar:
 
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
-	body.collision_layer = 1
+	body.collision_layer = 2 # Solid to the chassis, excluded from suspension rays.
 	body.collision_mask = 1
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -227,6 +227,7 @@ func _sample_circuit(dist: float) -> Dictionary:
 			var dir := (b - a).normalized()
 			var next_dir := (c - b).normalized()
 			var sharpness := 1.0 - clampf(dir.dot(next_dir), 0.0, 1.0)
+			dir = TrafficSystem.lane_heading(waypoints,i,t,12.)
 			var right := Vector3(-dir.z, 0.0, dir.x).normalized()
 			return {"pos": a.lerp(b, t), "dir": dir, "right": right, "sharpness": sharpness}
 		acc += sl
@@ -236,9 +237,8 @@ func _place_rival(rv: RivalCar, delta: float) -> void:
 	var smp := _sample_circuit(rv.progress)
 	var pos: Vector3 = smp["pos"] + smp["right"] * rv.lane_offset
 	var dir: Vector3 = smp["dir"]
-	rv.body.global_position = pos
 	if dir.length_squared() > 0.001:
-		rv.body.look_at(pos + dir, Vector3.UP)
+		rv.body.global_transform=Transform3D(Basis.looking_at(dir),pos)
 	var spin := (rv.speed / 0.35) * delta
 	for wp in rv.wheel_pivots:
 		wp.rotation.x -= spin

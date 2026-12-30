@@ -4,9 +4,11 @@ uniform vec3 glass_weather; // dusk, overcast, night
 
 // World space. R = height/70, GB = wall palette, A = major axis / PI.
 uniform sampler2D glass_lots : repeat_disable, filter_nearest;
+uniform sampler2D glass_trees : repeat_disable, filter_nearest;
+uniform sampler2D glass_leaf : repeat_disable, filter_linear_mipmap;
 uniform vec4 glass_pose[7]; // center xz, forward xz
 uniform vec4 glass_paint[7]; // linear rgb, world height
-uniform vec4 glass_signal[7]; // active, lights, braking
+uniform vec4 glass_signal[7]; // active, lights, braking, model
 
 // Clip a reflected ray against an oriented fastback hull. Coordinates
 // are lateral, vertical, longitudinal, with the bonnet at positive Z.
@@ -34,6 +36,10 @@ void glass_car(vec3 p,vec3 ray,int i,inout float nearest,inout vec3 color){
 	vec2 side=vec2(-f.y,f.x);
 	vec3 q=vec3(dot(delta.xz,side),delta.y,dot(delta.xz,f));
 	vec3 v=vec3(dot(ray.xz,side),ray.y,dot(ray.xz,f));
+	// Different wheelbase and roof lines for the three car silhouettes.
+	vec2 scale=glass_signal[i].w==1.?vec2(1.065,.917):(glass_signal[i].w==2.?vec2(.974,1.076):vec2(1.));
+	q.zy/=scale;
+	v.zy/=scale;
 	vec2 body=hull_range(q-vec3(0.,.448,0.),v,vec3(.966,.329,2.19));
 	vec2 cab=hull_range(q-vec3(0.,.973,-.19),v,vec3(.84,.23,1.35));
 	// Sloping windshield, rear glass and shoulder taper.
@@ -54,8 +60,14 @@ void glass_car(vec3 p,vec3 ray,int i,inout float nearest,inout vec3 color){
 	float belt=smoothstep(.4,.74,a.y);
 	float glint=1.-smoothstep(.0,.043,abs(a.y-.697+.039*cos(a.z*2.1)));
 	color=(paint*(.26+.72*belt+.12*cos(a.z*3.1))+vec3(.14,.17,.19)*glint)*mix(1.,.25,night);
+	float shoulder=1.-smoothstep(.0,.055,abs(a.y-.53+.077*cos(2.57*a.z)));
+	color+=vec3(.086,.113,.128)*shoulder*(1.-.76*night);
+	color*=.75+.25*smoothstep(.08,.47,a.y);
 	if(hit==cab.x && a.y<1.15 && abs(a.z+.27)>.052){
 		color=mix(vec3(.009,.027,.046),vec3(.071,.149,.22),smoothstep(.8,1.22,a.y))*(1.-.79*night);
+		float pillar=1.-smoothstep(.022,.063,abs(a.z-.73));
+		color*=1.-.74*pillar;
+		color+=vec3(.065,.09,.115)*smoothstep(.99,1.16,a.y)*(1.-night);
 	}else if(abs(a.z)>2.15 && a.y>.47 && a.y<.64 && abs(a.x)>.44){
 		color=a.z>0.?vec3(.95,.97,1.)*(.54+3.*glass_signal[i].y):vec3(1.,.012,.003)*(.56+1.3*glass_signal[i].y+3.*glass_signal[i].z);
 	}else if(abs(a.x)>.95){
@@ -98,12 +110,35 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 	float fade=1.-smoothstep(55.,94.,distance_to_eye);
 	if(fade>0. && p.y<68.){
 		float last=.65;
+		float previous_tree=-1.;
 		for(int i=0;i<17;i++){
 			float travel=1.65+float(i)*(1.7+.17*float(i));
 			if(travel>=nearest) break;
 			vec3 sample_pos=p+r*travel;
 			if(sample_pos.y>66.) break;
 			vec4 lot=textureLod(glass_lots,(sample_pos.xz+320.)/768.,0.);
+			// Project the actual tree card onto the ray, avoiding a second scene pass.
+			if(lot.r==0. && lot.a>0. && sample_pos.y<16. && distance_to_eye<55.){
+				ivec2 id=ivec2(round(lot.gb*255.));
+				float key=float(id.x+256*id.y);
+				if(key!=previous_tree){
+					previous_tree=key;
+					vec4 tree=texelFetch(glass_trees,id,0);
+					vec2 delta=tree.xy-p.xz;
+					float reach=dot(delta,r.xz)/max(.001,dot(r.xz,r.xz));
+					float lateral=dot(delta,normalize(vec2(r.z,-r.x)+.00001));
+					vec2 st=vec2(.5+lateral/tree.z,.945-(p.y+r.y*reach)/tree.w);
+					if(reach>.5 && reach<nearest && max(abs(st.x-.5),abs(st.y-.5))<.5){
+						float tile=round(lot.a*255.)-1.;
+						vec2 coords=(vec2(mod(tile,4.),floor(tile*.25))+st*.987+.0065)*vec2(.25,.2);
+						vec4 leaf=textureLod(glass_leaf,coords,clamp(log2((reach+distance_to_eye)*.052),.25,3.));
+						if(leaf.a>.42){
+							scene=leaf.rgb*vec3(.29,.42,.25)*(.46+.54*(1.-st.y))*(1.-.87*glass_weather.z);
+							nearest=reach;
+						}
+					}
+				}
+			}
 			if(lot.r*70.>sample_pos.y){
 				for(int b=0;b<3;b++){
 					float mid=.5*(last+travel);
@@ -118,10 +153,14 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 				if(abs(dot(axis,r.xz))>.71) axis=vec2(-axis.y,axis.x);
 				vec2 grid=vec2(dot(hit.xz,axis)*.365,hit.y/3.4);
 				vec2 edge=abs(fract(grid)-.5);
-				float window=1.-smoothstep(.23,.31,max(edge.x,edge.y));
+				float window=1.-smoothstep(.244,.29,max(edge.x,edge.y));
+				float frame=smoothstep(.009,.032,min(edge.x,abs(fract(grid.y)-.612)));
+				float cornice=smoothstep(.429,.47,edge.y);
 				float lit=step(.61,fract(dot(floor(grid),vec2(.381,.743))));
 				vec3 wall=vec3(lot.g,(lot.g+lot.b)*.5,lot.b)*(.37-.28*window);
-				wall*=.68+.32*smoothstep(.0,.23,fract(grid.y));
+				wall*=.65+.35*smoothstep(.0,.23,fract(grid.y))+.14*cornice;
+				wall=mix(wall,sky*(.085+.16*fract(grid.y))*frame,window*.8);
+				window*=frame;
 				scene=mix(wall,wall*.096+vec3(.82,.39,.119)*window*lit,glass_weather.z);
 				break;
 			}
@@ -138,5 +177,5 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 		vehicle=nearest<limit;
 	}
 	float grazing=1.-cosine;
-	return scene*(vehicle?.74:(.29+.48*grazing*grazing)*(.81+.27*occupancy));
+	return scene*(vehicle?.82:(.29+.48*grazing*grazing)*(.81+.27*occupancy));
 }

@@ -52,6 +52,27 @@ var park_polygons: Array = []
 # Half-metre map of the actual surveyed lots. Rasterize once, including
 # concave lots, with the same final heights and colours used by the meshes.
 var glass_lots := Image.create(1536,1536,false,Image.FORMAT_RGBA8)
+# Empty cells in the lot atlas index the nearest surveyed tree card.
+var glass_trees:=Image.create(256,16,false,Image.FORMAT_RGBAF)
+func index_tree(card:MeshInstance3D,index:int,tile:int):
+	if index>=4096: return
+	var pos:=card.position
+	var center:=Vector2(pos.x,pos.z)*2.+Vector2(640.,640.)
+	var radius:=card.scale.x
+	var ink:=Color(0.,float(index%256)/255.,float(index>>8)/255.,float(tile+1)/255.)
+	glass_trees.set_pixel(index%256,index>>8,Color(pos.x,pos.z,card.scale.x,card.scale.y))
+	for y in range(maxi(0,floori(center.y-radius)),mini(1536,ceili(center.y+radius))):
+		for x in range(maxi(0,floori(center.x-radius)),mini(1536,ceili(center.x+radius))):
+			var cell:=Vector2(x+.5,y+.5)
+			var dist:=cell.distance_squared_to(center)
+			if dist>radius*radius: continue
+			var old:=glass_lots.get_pixel(x,y)
+			if old.r>0.: continue
+			if old.a>0.:
+				var prev:=glass_trees.get_pixel(roundi(old.g*255.),roundi(old.b*255.))
+				if cell.distance_squared_to(Vector2(prev.r,prev.g)*2.+Vector2(640.,640.))<dist: continue
+			glass_lots.set_pixel(x,y,ink)
+
 var glass_materials: Array[ShaderMaterial] = []
 
 func record_lot(poly:PackedVector2Array,h:float,tint:Color):
@@ -232,10 +253,14 @@ func _load_and_build_hanoi() -> void:
 	details.finish()
 	var lots_texture := ImageTexture.create_from_image(glass_lots)
 	glass_lots=null
+	var tree_texture:=ImageTexture.create_from_image(glass_trees)
+	glass_trees=null
 	for mat in building_shader_mats:
 		if mat.shader.resource_path.get_file() in ["hanoi_building.gdshader","heritage_facade.gdshader","street_finish.gdshader"]:
 			glass_materials.append(mat)
 			mat.set_shader_parameter("glass_lots",lots_texture)
+			mat.set_shader_parameter("glass_trees",tree_texture)
+			mat.set_shader_parameter("glass_leaf",details.heritage.foliage.get_shader_parameter("treeline"))
 	details.bind_lights(asphalt_mat,street_lamp_lights)
 
 func _build_hoan_kiem_lake(hmap: Dictionary) -> void:

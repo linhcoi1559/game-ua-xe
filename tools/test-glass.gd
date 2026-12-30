@@ -47,6 +47,9 @@ func run():
 	print("GLASS_TEST active=",active," cleared=",cleared," paint_pixels=",changed)
 	var passed:=active>0 and cleared and changed>red.get_width()*red.get_height()*.0004
 	lens.queue_free()
+	game.car_audio.player.stop()
+	game.car_audio.playback=null
+	OS.delay_msec(60)
 	game.queue_free()
 	for i in 4: await process_frame
 	quit(0 if passed else 1)

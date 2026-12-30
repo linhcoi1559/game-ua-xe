@@ -1,10 +1,10 @@
-# Vòng Phố — Hà Nội · PC Native v1.0.12 và Web Edition
+# Vòng Phố — Hà Nội · PC Native v1.0.13 và Web Edition
 
 Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên bản độc lập** để bạn tự chọn bản phù hợp để tải về chơi ngay hoặc phát triển tiếp:
 
 | Phiên bản | Công nghệ | Điểm mạnh | Cách tải & chơi ngay |
 | --- | --- | --- | --- |
-| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | **Avenue Driver** với buồng lái 3D, ba gương chiếu hậu, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.12.exe` tại **[PC v1.0.12](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.12)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
+| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | **Avenue Driver** với buồng lái 3D, ba gương chiếu hậu, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.13.exe` tại **[PC v1.0.13](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.13)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
 | **2. Bản Web / Desktop** | **Three.js · Vite · Electron** | Chơi được trên trình duyệt (hoặc app Desktop offline), có **Garage mua/độ xe bằng VNĐ**, **Biển số 3D tùy chỉnh**, **Ghost Replay**, **6 Nhiệm vụ Hà Nội**, Vòng Hồ Gươm & Hồ Tây | Tải `VongPhoHaNoi-Web-Desktop-v1.0.1.exe` hoặc `VongPhoHaNoi-Web-Static-v1.0.1.zip` tại **[Web v1.0.1](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.1)**, hoặc giải nén repo → chạy **`CHOI-BAN-WEB.bat`** |
 
 ---
@@ -13,7 +13,7 @@ Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên b�
 
 ### Tùy chọn A — Chọn đúng bản cần tải ở mục Releases *(Nhanh nhất)*
 Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/linhcoi1559/game-ua-xe/releases)** và tải file bạn muốn:
-1. **`VongPhoHaNoi-PC-Native-v1.0.12.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
+1. **`VongPhoHaNoi-PC-Native-v1.0.13.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
 2. **`VongPhoHaNoi-Web-Desktop-v1.0.1.exe`** — Bản **Web đóng gói Desktop Portable** (Windows 64-bit, mở là chơi, tự lưu save ra `%APPDATA%\VongPho-HaNoi\`).
 3. **`VongPhoHaNoi-Web-Static-v1.0.1.zip`** — Bản **Web tĩnh (`dist/`)** để đẩy thẳng lên Cloudflare Pages / Vercel / Netlify chơi trên web.
 
@@ -25,7 +25,19 @@ Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/l
 
 ---
 
-## Avenue Driver · PC Native v1.0.12
+## Avenue Driver · PC Native v1.0.13
+
+**Qua góc phố** · Xe AI chuyển hướng dần theo làn ở góc cua. Xe giao thông và đối thủ cập nhật vị trí theo bước vật lý 120 Hz. Tia dò bánh xe bỏ qua thân xe khác. Bộ điều khiển giới hạn mức tăng vận tốc bất thường và lưu vị trí có bánh tiếp đất để khôi phục khi xe rơi khỏi đường. Kính phản chiếu thêm cây theo tọa độ và loại cây trong game, các ô cửa có khung và hình xe có tỉ lệ riêng theo mẫu.
+
+Kè hai bờ sông Hồng chặn thân xe và chừa đủ khoảng trống để qua cầu Long Biên. Ranh giới nước đã lùi ra ngoài các tuyến phố được khảo sát.
+
+Chạy ba bài kiểm tra từ thư mục gốc bằng PowerShell với Godot 4.4.1 trên PATH.
+
+```powershell
+godot --headless --fixed-fps 60 --path pc-native --script "$PWD/tools/test-corner.gd"
+godot --headless --fixed-fps 60 --path pc-native --script "$PWD/tools/test-impact.gd"
+godot --headless --fixed-fps 60 --path pc-native --script "$PWD/tools/test-quay.gd"
+```
 
 **Phố trong kính** · Kính cửa hàng, cửa ra vào và cửa sổ phản chiếu các lô nhà ở Hoàn Kiếm theo vị trí và chiều cao trong game. Bản đồ lô nhà có độ phân giải 0,5 m mỗi ô, được dựng một lần khi tải cảnh. Trong phạm vi 42 m từ camera tới kính, hình xe người chơi và tối đa 6 xe giao thông gần nhất được cập nhật theo vị trí, hướng, sơn và đèn. Kính dùng hình khối giản lược, không tái hiện đầy đủ mẫu xe, biển hiệu hay cây xanh.
 
@@ -108,7 +120,7 @@ Từ thư mục gốc, dùng Godot 4.4.1 có Windows export templates và chạy
 godot --headless --path pc-native --import
 godot --headless --path pc-native --export-release "Windows Desktop Split" "play/VongPhoHaNoi.exe"
 New-Item -ItemType Directory -Force release-native
-godot --headless --path pc-native --export-release "Windows Desktop" "../release-native/VongPhoHaNoi-PC-Native-v1.0.12.exe"
+godot --headless --path pc-native --export-release "Windows Desktop" "../release-native/VongPhoHaNoi-PC-Native-v1.0.13.exe"
 ./tools/test-driver.ps1
 ./tools/test-driver.ps1 -RainOnly
 ./tools/test-driver.ps1 -NightOnly
