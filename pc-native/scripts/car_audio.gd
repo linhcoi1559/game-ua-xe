@@ -28,8 +28,11 @@ func _ready() -> void:
 	player.stream = gen
 	player.volume_db = -5.5
 	add_child(player)
-	# Still shots run with Dummy audio. No mixer output is needed there.
-	if OS.get_cmdline_user_args().has("--still") and OS.get_cmdline_args().has("Dummy"): return
+	# Automated still captures run without audio. No mixer output is needed there.
+	var args := OS.get_cmdline_user_args()
+	if not args.has("--benchmark"):
+		for arg in args:
+			if arg.begins_with("--smoke-screenshot="): return
 	player.play()
 	playback = player.get_stream_playback() as AudioStreamGeneratorPlayback
 

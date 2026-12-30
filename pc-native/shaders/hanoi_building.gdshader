@@ -8,6 +8,9 @@ uniform sampler2D wall_rough : filter_linear_mipmap_anisotropic;
 uniform float night_glow = 0.75;
 uniform float is_glass = 0.0;
 
+// Metadata is constant per wall. Interpolation noise in the seed was
+// amplified by hash21 into speckled, flickering blinds on long windows.
+varying flat vec4 wall_data;
 varying vec3 v_world;
 varying vec3 v_normal;
 
@@ -18,18 +21,19 @@ float hash21(vec2 p) {
 }
 
 void vertex() {
+	wall_data=COLOR;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
 	// Triplanar wall coordinates (horizontal meters along wall, vertical meters height)
-	float style = round(COLOR.r*4.);
-	float width = max(.15,COLOR.b*100.);
-	float bays = max(1.,round(width/(2.25+COLOR.g*1.18)));
+	float style = round(wall_data.r*4.);
+	float width = max(.15,wall_data.b*100.);
+	float bays = max(1.,round(width/(2.25+wall_data.g*1.18)));
 	float horiz = UV.x/.18 * 2.6*bays/width;
 	float vert = v_world.y;
-	vec2 wall_uv = vec2(UV.x,-vert*.18)+COLOR.rg*2.7;
+	vec2 wall_uv = vec2(UV.x,-vert*.18)+wall_data.rg*2.7;
 
 	vec3 plaster = texture(wall_tex, wall_uv).rgb;
 	float aging = texture(wall_tex,wall_uv*vec2(2.8,.31)).r;
@@ -37,17 +41,17 @@ void fragment() {
 	float rough = texture(wall_rough,wall_uv).r;
 	vec3 col = mix(base_tint * (0.72 + plaster * 0.45), vec3(0.16, 0.24, 0.34), is_glass);
 
-	vec3 tint = mix(vec3(.49,.69,.72),vec3(1.05,.75,.55),COLOR.g);
+	vec3 tint = mix(vec3(.49,.69,.72),vec3(1.05,.75,.55),wall_data.g);
 	col = mix(col*tint,vec3(.075,.114,.12),style==0.? .72:0.);
 	if(style==2.) col *= vec3(.86,.61,.46);
 	if(style==4.) col = mix(col,vec3(.72,.67,.56),.7);
 	// High elevations adapted from src/hanoi-context.js. Keep one bay grid
 	// across each surveyed wall, including when it crosses a world grid cell.
-	if(COLOR.a>.232 && width>1.8){
+	if(wall_data.a>.232 && width>1.8){
 		float near_detail=1.-smoothstep(45.,160.,length(VERTEX));
-		float seed=COLOR.g;
-		vec2 count=max(vec2(1.),round(vec2(width*mix(.30,.44,seed),80.*COLOR.a*mix(.30,.34,fract(seed*7.13)))));
-		vec2 grid=vec2(UV.x/(.18*width),vert/(80.*COLOR.a))*count;
+		float seed=wall_data.g;
+		vec2 count=max(vec2(1.),round(vec2(width*mix(.30,.44,seed),80.*wall_data.a*mix(.30,.34,fract(seed*7.13)))));
+		vec2 grid=vec2(UV.x/(.18*width),vert/(80.*wall_data.a))*count;
 		vec2 f=fract(grid);
 		vec2 span=vert<3.15?vec2(.38,.37):vec2(.25,.28);
 		vec2 pane=(f-.5)/(2.*span)+.5;
@@ -93,7 +97,7 @@ void fragment() {
 
 	// Ground floor Hanoi shophouse awning/storefront (0..3.1m) vs upper-floor windows
 	bool in_window = false;
-	float lit_seed = hash21(vec2(col_idx + floor(v_world.x * 0.05), floor_idx + floor(v_world.z * 0.05)));
+	float lit_seed = hash21(vec2(col_idx+wall_data.g*31.,floor_idx+wall_data.b*59.));
 	if (vert < 3.0) {
 		in_window = (fy > 0.08 && fy < 0.82 && wx > 0.14 && wx < 0.86);
 	} else {
@@ -108,10 +112,10 @@ void fragment() {
 	col *= (.62+.47*plaster+.17*aging)*(.70+.30*ledge);
 	col *= mix(.53,1.,smoothstep(.1,1.25,vert+aging*.48));
 	float border = max(abs(wx-.5)-.28,abs(fy-.51)-.31);
-	if (style>0. && vert>3.4 && abs(border)<.021) col *= 1.4;
+	if (style>0. && style!=3. && vert>3.4 && abs(border)<.021) col *= 1.4;
 	// Vary the rhythm across long runs of narrow townhouses.
 	float bay_id = floor(col_idx*.5);
-	float section = hash21(vec2(bay_id+COLOR.g*91.,COLOR.r*16.));
+	float section = hash21(vec2(bay_id+wall_data.g*91.,wall_data.r*16.));
 	if(width>9. && style!=0.){
 		col *= mix(vec3(.67,.76,.73),vec3(1.03,.91,.76),section);
 		if(vert>3.35 && section<.23){
@@ -148,13 +152,27 @@ void fragment() {
 	dark_glass *= mix(.28,1.,smoothstep(.0,.09,.81-fy));
 	// Narrow ledges cast a contact shadow. Keep blinds aligned with the entire bay.
 	if(night_glow<.1){
-		float unit=hash21(vec2(col_idx+COLOR.g*19.,floor_idx));
+		float unit=hash21(vec2(col_idx+wall_data.g*19.,floor_idx));
 		float awning=1.-smoothstep(.0,.17,.92-fy);
 		col*=.92+.16*aging-.24*awning;
 		float slats=.76+.14*cos(fy*106.)*(1.-smoothstep(.008,.035,fwidth(fy)));
 		float shade=step(.46,unit)*smoothstep(.26+.36*unit,.28+.36*unit,fy);
 		dark_glass=mix(dark_glass,vec3(.36,.33,.27)*slats,shade*.8);
 		dark_glass*=.64+.38*smoothstep(.11,.34,wx)*smoothstep(.05,.23,.87-fy);
+	}
+	// Recess the paired windows into bronze reveals and shadow the stone sill.
+	if(style==3. && vert>3.4){
+		float x=fract(horiz/5.2);
+		float rim=max(abs(x-.5)-.41,abs(fy-.53)-.25);
+		float ledge=step(.206,fy)*step(fy,.253)*step(abs(x-.5),.447);
+		float fin=step(.455,abs(x-.5));
+		col*=mix(1.,.62,smoothstep(.16,.21,fy)*step(fy,.24));
+		col=mix(col,vec3(.56,.46,.34),ledge);
+		col=mix(col,vec3(.124,.076,.046)*(.65+.32*cos(x*121.)),fin);
+		col=mix(col,vec3(.086,.079,.07),1.-smoothstep(.016,.024,abs(rim)));
+		float reveal=smoothstep(.0,.065,-rim);
+		float divider=1.-smoothstep(.004,.009,abs(x-.5));
+		dark_glass=mix(vec3(.023,.032,.037),dark_glass,reveal*(1.-divider));
 	}
 	ALBEDO = mix(col, dark_glass, window_mask);
 	float trim = step(.185,wx)*step(wx,.815)*step(.19,fy)*step(fy,.81);

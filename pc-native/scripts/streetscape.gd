@@ -213,9 +213,9 @@ func balcony_garden(w:float, height:float, seed_id:int):
 	var stretch := (height-3.4)/((levels-1)*3.4)
 	for level in mini(3,levels-1):
 		var pattern := (seed_id>>level)%7
-		if pattern<2: continue
+		if pattern<2 and level>0: continue
 		var y := 3.4+(level*3.4+1.12)*stretch
-		var x := (pattern-4)*w*.11
+		var x := (maxi(2,pattern)-4)*w*.11
 		var width := minf(1.85,w*.32)
 		for side in [-1.,1.]:
 			var support:float = x+side*width*.36
@@ -223,6 +223,7 @@ func balcony_garden(w:float, height:float, seed_id:int):
 			box(support,y-.25,.85,.05,.055,.5,"373930",-.52)
 		box(x,y,.94,width,.22,.32,"a65d3a" if pattern%2 else "594d41")
 		box(x,y+.11,.94,width+.06,.047,.36,"cb9264" if pattern%2 else "928574")
+		vine(x+width*.29,y+.24,1.19,seed_id+level)
 		for k in 6:
 			var drop := .5+.5*sin(seed_id*.01+k*2.43)
 			var basis := Basis(Vector3.UP,k*2.4)*Basis.from_scale(Vector3(.18,.14+.12*drop,.16))
@@ -282,6 +283,19 @@ func facade_trim(w: float, h: float, seed_id: int):
 				var apex := base+lift*.794
 				box(bx,apex,.41,.22,.33,.21,stone)
 				box(bx,apex+.16,.43,.29,.072,.24,stone)
+	# Traditional timber terrace set back behind the cornice.
+	if module==1 and h<16.:
+		var deck := h+1.67*lift/3.4
+		for end in [-1,1]:
+			box(end*w*.41,deck+.67,.1,.14,1.56,.16,"704431")
+			box(end*w*.41,deck+1.37,-.34,.14,.15,1.94,"4a3628")
+		box(0,deck+1.53,-.36,w*.94,.13,1.89,"a35134",.17)
+		box(0,deck+1.37,.57,w*.96,.135,.11,"562e20")
+		box(0,deck+.15,.23,w*.86,.37,.26,"996e50")
+		for j in 8:
+			var crown := Basis(Vector3.UP,j*2.4)*Basis.from_scale(Vector3(.27,.23,.27))
+			shrubs.append(frame*Transform3D(crown,Vector3((j-3.5)*w*.105,deck+.47,.3)))
+		vine(-w*.27,deck+.39,.52,seed_id)
 	# Projecting drip edge and a row of dentils below the coping.
 	box(0,h-.06,.49,w,.19,.39,teeth)
 	box(0,h+.085,.43,w+.09,.119,.73,stone)
@@ -572,6 +586,52 @@ func available(p: Vector2) -> bool:
 		if p.distance_squared_to(a)<2.25: return false
 	return true
 
+# Match the existing lake collision boundary, leaving the bridge landing clear.
+func promenade(a:Vector2,b:Vector2,landing:Vector2):
+	var length := a.distance_to(b)
+	if length<.06: return
+	var axis := a.direction_to(b)
+	var count := ceili(length/3.15)
+	var span := length/count
+	for i in count:
+		var mid := a+axis*span*(i+.5)
+		if landing.distance_to(mid)<3.4: continue
+		orient(mid,Vector2(-axis.y,axis.x))
+		box(0,.305,0,span+.04,.135,.36,"a99d87")
+		box(-span*.5,.69,0,.17,.76,.17,"394942")
+		box(-span*.5,1.08,0,.22,.066,.22,"ac8a54")
+		box(-span*.5,1.146,0,.126,.08,.126,"273c37")
+		box(0,1.,0,span+.02,.082,.092,"263b37")
+		box(0,.49,0,span+.02,.061,.072,"36504a")
+		var rods := maxi(2,roundi(span/.29))
+		for rod in range(1,rods):
+			box(span*(float(rod)/rods-.5),.746,0,.03,.508,.034,"334b47")
+
+# Cascading plants use the same leaf mesh as the street planters.
+func vine(x:float,y:float,z:float,seed_id:int):
+	for i in 6:
+		var u := float(i)/5.
+		var angle := seed_id*.013+i*2.4
+		var spread := .176-.069*u
+		var at := Vector3(x+sin(angle)*.095,y-u*(.58+.31*sin(seed_id)),z+.06*cos(angle))
+		var basis := Basis(Vector3.UP,sin(angle)*.73)*Basis.from_scale(Vector3(spread,.142,spread))
+		shrubs.append(frame*Transform3D(basis,at))
+
+func lantern(p:Vector3):
+	orient(Vector2(p.x,p.z),Vector2.UP)
+	for y in [.16,.78,6.36]:
+		var r:float = .43 if y<.2 else .32
+		box(0,y,0,r,.12,r,"263c39")
+	box(0,.44,0,.32,.66,.32,"203432")
+	box(0,.85,0,.292,.051,.292,"b49661")
+	box(0,7.,0,.68,.074,.68,"243432")
+	box(0,7.08,0,.49,.11,.49,"374d46")
+	box(0,7.19,0,.27,.13,.27,"273f39")
+	box(0,7.29,0,.078,.131,.078,"b49661")
+	for x in [-.227,.227]:
+		for z in [-.227,.227]:
+			box(x,6.69,z,.035,.57,.035,"263a37")
+
 func dress(trees: Array[Vector3]):
 	for tree in trees: occupied.append(Vector2(tree.x,tree.z))
 	var placed: Array[Vector2] = []
@@ -611,12 +671,14 @@ func dress(trees: Array[Vector3]):
 		else:
 			box(0,.32,0,2.05,.51,.78,"8b7863")
 			box(0,.58,0,2.13,.1,.83,"cfb896")
-			for i in 7:
-				var h := .25+.22*sin(i*7+p.x)
+			box(0,.14,0,2.14,.11,.85,"57483d")
+			box(0,.493,0,2.07,.052,.805,"b99c76")
+			for i in 9:
+				var h := .28+.24*sin(i*7+p.x)
 				var rot := Basis(Vector3.UP,i*2.4)
-				var scale := Basis.from_scale(Vector3(.24,.18+h*.17,.24))
-				shrubs.append(frame*Transform3D(rot*scale,Vector3((i-3)*.27,.62+h*.35,0)))
-				if kind%2: box((i-3)*.275,.63+h,-.14,.16,.1,.16,"d15865" if kind==3 else "efa540")
+				var scale := Basis.from_scale(Vector3(.26,.24+h*.29,.26))
+				shrubs.append(frame*Transform3D(rot*scale,Vector3((i-4)*.21,.68+h*.45,.108*sin(i*3.7))))
+
 	lots.clear()
 	candidates.clear()
 	occupied.clear()
@@ -624,18 +686,33 @@ func dress(trees: Array[Vector3]):
 
 func plant_shrubs(mesh: QuadMesh):
 	if shrubs.is_empty(): return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = shrubs.size()
-	for i in shrubs.size():
-		mm.set_instance_transform(i,shrubs[i])
-		mm.set_instance_color(i,Color(.14,.27,.07))
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = mm
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(node)
+	# A single city-wide bounding box previously forced every leaf card into
+	# the main and mirror passes. Keep foliage static in independent cells.
+	var gardens := {}
+	var palette := [Color(.085,.215,.062),Color(.14,.27,.07),Color(.24,.34,.074),Color(.064,.18,.095)]
+	for shrub in shrubs:
+		var origin := shrub.origin
+		var key := Vector2i(floori(origin.x/48.),floori(origin.z/48.))
+		if not gardens.has(key): gardens[key]=[]
+		gardens[key].append(shrub)
+	for group in gardens.values():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = group.size()
+		for i in group.size():
+			mm.set_instance_transform(i,group[i])
+			var leaf:Color = palette[i%palette.size()]
+			leaf.a = .5 if i%3==0 else 1.
+			mm.set_instance_color(i,leaf)
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.visibility_range_end = 108.
+		node.visibility_range_end_margin = 8.
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(node)
+	print("Garden cells: ",gardens.size()," foliage cards: ",shrubs.size())
 	shrubs.clear()
 
 func finish():

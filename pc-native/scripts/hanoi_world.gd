@@ -237,12 +237,15 @@ func _build_hoan_kiem_lake(hmap: Dictionary) -> void:
 	var wall_st := SurfaceTool.new()
 	wall_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var col_faces := PackedVector3Array()
+	var path:Array = hmap.get("bridge",[])
+	var landing := Vector2(path[0][0],path[0][1]) if not path.is_empty() else Vector2(.19,-120.32)
 	var n := lake_polygon.size()
 	for i in range(n):
 		var a := lake_polygon[i]
 		var b := lake_polygon[(i + 1) % n]
 		var edge := (b - a).normalized()
 		var out_n := Vector2(edge.y, -edge.x)
+		details.promenade(a,b,landing)
 		# Curb visual band
 		var a0 := Vector3(a.x, 0.0, a.y)
 		var b0 := Vector3(b.x, 0.0, b.y)
@@ -548,16 +551,18 @@ func _build_streets(streets_raw: Array) -> void:
 		var bulb_mm := MultiMesh.new()
 		bulb_mm.transform_format = MultiMesh.TRANSFORM_3D
 		bulb_mm.instance_count = lamp_positions.size()
-		var sph := SphereMesh.new()
-		sph.radius = 0.28
-		sph.height = 0.56
-		sph.radial_segments = 8
-		sph.rings = 4
-		sph.material = lamp_bulb_mat
-		bulb_mm.mesh = sph
+		var glass := CylinderMesh.new()
+		glass.top_radius = .298
+		glass.bottom_radius = .206
+		glass.height = .555
+		glass.radial_segments = 8
+		glass.rings = 0
+		glass.material = lamp_bulb_mat
+		bulb_mm.mesh = glass
 
 		for i in range(lamp_positions.size()):
 			var lp := lamp_positions[i]
+			details.lantern(lp)
 			post_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, lp + Vector3(0, 3.3, 0)))
 			bulb_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, lp + Vector3(0, 6.7, 0)))
 			var ol := OmniLight3D.new()

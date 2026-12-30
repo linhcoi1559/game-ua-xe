@@ -16,6 +16,14 @@ void fragment(){
 	float dapple=.68+.46*leaf.r+.21*volume+.11*sin(uv.x*17.+uv.y*12.);
 	ALBEDO=COLOR.rgb*dapple*(.16+leaf.r*1.12)*mix(vec3(.44,.55,.52),vec3(1.38,1.24,.87),sunward);
 	NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.)+.41*NORMAL*(FRONT_FACING?1.:-1.));
+	// Tiny flower clusters follow the wind and are clipped by the leaf mask.
+	if(COLOR.a<.75){
+		vec2 bud=uv*9.;
+		vec2 cell=floor(bud);
+		float seed=fract(dot(cell,vec2(.183,.329)));
+		float bloom=step(.71,seed)*smoothstep(.24,.57,sunward)*(1.-smoothstep(.18,.29,length(fract(bud)-.5)));
+		ALBEDO=mix(ALBEDO,mix(vec3(.95,.112,.23),vec3(1.,.61,.21),step(.89,seed)),bloom);
+	}
 	EMISSION=ALBEDO*.074;
 	ROUGHNESS=.94;
 	SPECULAR=.08;

@@ -18,7 +18,10 @@ class TrafficCar:
 	var cur_speed: float = 11.5
 	var lane_offset: float = 2.6
 	var total_len: float = 1.0
-	var seg_lengths: Array[float] = []
+	var segment_ends: Array[float] = []
+	var position := Vector3.ZERO
+	var direction := Vector3.FORWARD
+	var wheels_shown := true
 	var wheel_pivots: Array[Node3D] = []
 	var brake_energy := -1.0
 	var brake_mats: Array[StandardMaterial3D] = []
@@ -44,20 +47,21 @@ func setup(world: HanoiWorld) -> void:
 		var segs: Array[float] = []
 		for i in range(route.size()):
 			var d := route[i].distance_to(route[(i + 1) % route.size()])
-			segs.append(d)
 			total += d
+			segs.append(total)
 		if total < 20.0:
 			continue
 		var n_cars: int = counts[r_idx]
 		for k in range(n_cars):
 			var tc := _spawn_traffic_car(k % 3, TRAFFIC_COLORS[(r_idx * 7 + k) % TRAFFIC_COLORS.size()], rng)
 			tc.route = route
-			tc.seg_lengths = segs
+			tc.segment_ends = segs
 			tc.total_len = total
-			tc.progress = (float(k) / float(n_cars)) * total + rng.randf_range(0.0, 12.0)
+			tc.progress = fposmod((float(k) / float(n_cars)) * total + rng.randf_range(0.0, 12.0),total)
 			tc.base_speed = rng.randf_range(9.5, 14.5) # 34–52 km/h urban Hanoi flow
 			tc.cur_speed = tc.base_speed
 			tc.lane_offset = 2.5 if (k % 2 == 0) else 2.8
+			_sample_route(tc)
 			cars.append(tc)
 
 func _load_assets() -> void:
@@ -189,32 +193,32 @@ func set_traffic_enabled(active: bool) -> void:
 		tc.body.visible = active
 		tc.body.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 
-func _sample_route(tc: TrafficCar, dist: float) -> Dictionary:
-	var d := fposmod(dist, tc.total_len)
-	var acc := 0.0
-	var n := tc.route.size()
-	for i in range(n):
-		var sl := tc.seg_lengths[i]
-		if d <= acc + sl or i == n - 1:
-			var t := clampf((d - acc) / maxf(sl, 0.01), 0.0, 1.0)
-			var a := tc.route[i]
-			var b := tc.route[(i + 1) % n]
-			var dir := (b - a).normalized()
-			var right := Vector3(-dir.z, 0.0, dir.x).normalized()
-			return {"pos": a.lerp(b, t) + right * tc.lane_offset, "dir": dir}
-		acc += sl
-	return {"pos": tc.route[0], "dir": Vector3(0, 0, -1)}
+# End distances are shared by all cars on one route. The previous sample
+# remains valid until progress changes, even when the body is off screen.
+func _sample_route(tc: TrafficCar) -> void:
+	var i := mini(tc.segment_ends.bsearch(tc.progress),tc.route.size()-1)
+	var start := tc.segment_ends[i-1] if i>0 else 0.
+	var t := clampf((tc.progress-start)/maxf(.01,tc.segment_ends[i]-start),0.,1.)
+	var a := tc.route[i]
+	var b := tc.route[(i+1)%tc.route.size()]
+	tc.direction = (b-a).normalized()
+	var right := Vector3(-tc.direction.z,0.,tc.direction.x).normalized()
+	tc.position = a.lerp(b,t)+right*tc.lane_offset
+
+var body_positions := PackedVector3Array()
 
 func update_traffic(player_car: FreeRoamCar, delta: float) -> void:
 	if not enabled or cars.is_empty():
 		return
 	var p_pos := player_car.global_position if is_instance_valid(player_car) else Vector3(99999, 0, 99999)
 
-	for i in range(cars.size()):
+	if body_positions.size()!=cars.size(): body_positions.resize(cars.size())
+	for i in cars.size():
+		body_positions[i] = cars[i].body.global_position
+	for i in cars.size():
 		var tc := cars[i]
-		var cur_sample := _sample_route(tc, tc.progress)
-		var pos: Vector3 = cur_sample["pos"]
-		var dir: Vector3 = cur_sample["dir"]
+		var pos := tc.position
+		var dir := tc.direction
 
 		# Check distance to player car ahead -> brake smoothly!
 		var target_spd := tc.base_speed
@@ -222,7 +226,9 @@ func update_traffic(player_car: FreeRoamCar, delta: float) -> void:
 		var dist_p := to_player.length()
 		# Keep simulating traffic while skipping distant mesh and shadow passes.
 		tc.model_root.visible = dist_p < 210.0
-		for pivot in tc.wheel_pivots: pivot.visible = dist_p < 95.0
+		if tc.wheels_shown != (dist_p < 95.):
+			tc.wheels_shown = dist_p < 95.
+			for pivot in tc.wheel_pivots: pivot.visible = tc.wheels_shown
 		if dist_p < 16.0 and to_player.normalized().dot(dir) > 0.45:
 			target_spd = 0.0 if dist_p < 8.0 else tc.base_speed * 0.25
 
@@ -230,7 +236,7 @@ func update_traffic(player_car: FreeRoamCar, delta: float) -> void:
 		for j in range(cars.size()):
 			if i == j:
 				continue
-			var other_pos := cars[j].body.global_position
+			var other_pos := body_positions[j]
 			var to_o := other_pos - pos
 			if to_o.length_squared() < 169.0 and to_o.normalized().dot(dir) > 0.72:
 				target_spd = minf(target_spd, 0.0 if to_o.length() < 8.5 else tc.base_speed * 0.35)
@@ -239,14 +245,15 @@ func update_traffic(player_car: FreeRoamCar, delta: float) -> void:
 		tc.cur_speed = lerpf(tc.cur_speed, target_spd, 1.0 - exp(-6.5 * delta))
 		tc.progress = fposmod(tc.progress + tc.cur_speed * delta, tc.total_len)
 
-		var next_sample := _sample_route(tc, tc.progress)
-		var npos: Vector3 = next_sample["pos"]
-		var ndir: Vector3 = next_sample["dir"]
+		_sample_route(tc)
+		var npos := tc.position
+		var ndir := tc.direction
 		var look_target := npos + ndir
 		tc.body.global_position = npos
 		if ndir.length_squared() > 0.001:
 			tc.body.look_at(look_target, Vector3.UP)
 
+		body_positions[i] = tc.body.global_position
 		var spin := (tc.cur_speed / 0.35) * delta
 		if dist_p<95.:
 			for wp in tc.wheel_pivots:
