@@ -5,6 +5,7 @@ uniform float night_glow = .12;
 varying vec3 world;
 varying vec3 local_view;
 varying vec3 axis;
+varying flat float shop_seed;
 
 void vertex(){
 	// Taper each half of the pediment from the central ridge to the coping.
@@ -12,39 +13,43 @@ void vertex(){
 		float end=COLOR.a<.92?(.5-VERTEX.x):(.5+VERTEX.x);
 		VERTEX.y-=end*.95;
 	}
+	// One constant per display, including when a pane crosses a map grid line.
+	shop_seed=fract(dot(MODEL_MATRIX[3].xz,vec2(.1283,.2791)));
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	axis=normalize(MODEL_NORMAL_MATRIX*NORMAL);
-	local_view=transpose(mat3(normalize(MODEL_MATRIX[0].xyz),normalize(MODEL_MATRIX[1].xyz),normalize(MODEL_MATRIX[2].xyz)))*(CAMERA_POSITION_WORLD-world);
+	local_view=vec3(0.);
+	if(COLOR.a<.68) local_view=transpose(mat3(normalize(MODEL_MATRIX[0].xyz),normalize(MODEL_MATRIX[1].xyz),normalize(MODEL_MATRIX[2].xyz)))*(CAMERA_POSITION_WORLD-world);
 }
 void fragment(){
 	vec2 uv=abs(axis.y)>.7?world.xz:vec2(dot(world.xz,vec2(axis.z,-axis.x)),world.y);
-	vec3 surface=texture(grain,uv*.53).rgb;
-	vec3 slab=texture(stone,uv*.32).rgb;
-	ALBEDO=COLOR.rgb*(world.y<.14?(.5+slab*1.62):(.68+.81*surface));
-	// Ground contact, weather streaks and recessed edges on plaster.
-	float runoff=texture(grain,uv*vec2(1.28,.125)).r;
-	ALBEDO*=mix(.61,1.,smoothstep(.13,.79,world.y+runoff*.28))+.12*runoff;
-	if(abs(axis.y)<.7 && world.y>3.6){
-		ALBEDO*=.74+.28*smoothstep(.0,.45,3.4-mod(world.y-.36,3.4));
-	}
-	ROUGHNESS=.69+.25*surface.r;
-	// Fluted pilasters and a toothed cornice share the existing block MultiMesh.
-	if(COLOR.a>.93 && COLOR.a<.99 && abs(axis.y)<.4){
-		bool column=COLOR.a<.955;
-		float phase=column?UV.x*4.:uv.x*3.8;
-		float fade=1.-smoothstep(.17,.56,fwidth(phase));
-		float groove=column?cos(phase*6.283):smoothstep(.23,.32,abs(fract(phase)-.5));
-		vec3 across=mat3(VIEW_MATRIX)*vec3(axis.z,0.,-axis.x);
-		float slope=column?sin(phase*6.283):groove*sign(fract(phase)-.5);
-		NORMAL=normalize(NORMAL+across*(fade*.46*slope));
-		ALBEDO*=column?.86+.19*fade*groove:.94-.59*fade*groove;
-	}
-	if(COLOR.a>.78 && COLOR.a<.91){
-		float edge=smoothstep(.0,.12,min(UV.x,1.-UV.x));
-		EMISSION=COLOR.rgb*night_glow*(1.35+1.33*edge);
-		ROUGHNESS=.29;
-	}
-	if(COLOR.a>.75 && COLOR.a<.78){
+	if(COLOR.a>=.78){
+		vec3 surface=texture(grain,uv*.53).rgb;
+		vec3 slab=texture(stone,uv*.32).rgb;
+		ALBEDO=COLOR.rgb*(world.y<.14?(.5+slab*1.62):(.68+.81*surface));
+		// Ground contact, weather streaks and recessed edges on plaster.
+		float runoff=texture(grain,uv*vec2(1.28,.125)).r;
+		ALBEDO*=mix(.61,1.,smoothstep(.13,.79,world.y+runoff*.28))+.12*runoff;
+		if(abs(axis.y)<.7 && world.y>3.6){
+			ALBEDO*=.74+.28*smoothstep(.0,.45,3.4-mod(world.y-.36,3.4));
+		}
+		ROUGHNESS=.69+.25*surface.r;
+		// Fluted pilasters and a toothed cornice share the existing block MultiMesh.
+		if(COLOR.a>.93 && COLOR.a<.99 && abs(axis.y)<.4){
+			bool column=COLOR.a<.955;
+			float phase=column?UV.x*4.:uv.x*3.8;
+			float fade=1.-smoothstep(.17,.56,fwidth(phase));
+			float groove=column?cos(phase*6.283):smoothstep(.23,.32,abs(fract(phase)-.5));
+			vec3 across=mat3(VIEW_MATRIX)*vec3(axis.z,0.,-axis.x);
+			float slope=column?sin(phase*6.283):groove*sign(fract(phase)-.5);
+			NORMAL=normalize(NORMAL+across*(fade*.46*slope));
+			ALBEDO*=column?.86+.19*fade*groove:.94-.59*fade*groove;
+		}
+		if(COLOR.a>.78 && COLOR.a<.91){
+			float edge=smoothstep(.0,.12,min(UV.x,1.-UV.x));
+			EMISSION=COLOR.rgb*night_glow*(1.35+1.33*edge);
+			ROUGHNESS=.29;
+		}
+	}else if(COLOR.a>.75){
 		// Entrance glass is darker than the illuminated display on either side.
 		float transom=1.-smoothstep(.01,.026,abs(UV.y-.24));
 		float curtain=smoothstep(.56,.87,UV.x)*(.67+.26*cos(UV.x*33.));
@@ -53,8 +58,13 @@ void fragment(){
 		EMISSION=vec3(.96,.56,.26)*night_glow*reveal*(.13+.21*curtain);
 		ROUGHNESS=.19;
 		METALLIC=.34;
-	}
-	if(COLOR.a<.75){
+	}else if(COLOR.a>.68){
+		float line=world.y*103.;
+		float fade=1.-smoothstep(1.5,3.8,fwidth(line));
+		float string=step(.455,abs(fract(UV.x*4.)-.5));
+		ALBEDO=COLOR.rgb*(.92+.22*fade*cos(line)-.27*string);
+		ROUGHNESS=.85;
+	}else{
 		// Ray-box intersection for a recessed room behind each shop window.
 		vec3 origin=vec3(UV.x,1.-UV.y,0.);
 		vec3 ray=vec3(-local_view.xy,max(.02,abs(local_view.z))*.82);
@@ -70,18 +80,34 @@ void fragment(){
 		// The shop type sets the lamp spectrum and shelf layout.
 		if(style==4.)tone=vec3(.46,.91,.74);
 		if(style==5.)tone=vec3(1.,.35,.14);
-		float bay=fract(sin(dot(floor(world.xz*.25),vec2(45.43,74.78)))*456.7);
+		float bay=shop_seed;
 		float pendant=exp(-24.*length((wall-vec2(.32+.38*bay,.76))*vec2(1.,1.3)));
 		float shade=1.-.65*step(.69+.24*bay,wall.y)*step(.28,fract(wall.y*24.));
-		float display=panel*shelf*(.20+.48*lamp)+pendant*2.1;
-		display*=shade;
-		if(t.y<=depth+.00001){
-			display=hit.y>.5?.24+.67*step(.83,fract(hit.z*3.)):.12;
+		// Distinct back walls for food counters, textiles, tea rooms and books.
+		vec3 back=vec3(.24,.145,.082)*panel;
+		if(style==1. || style==3.){
+			vec2 cell=wall*vec2(style==3.?16.:7.,5.);
+			float stock=fract(dot(floor(cell),vec2(.349,.725))+bay);
+			float item=step(.08,fract(cell.x))*step(fract(cell.y),.48+.42*stock);
+			vec3 goods=style==3.?mix(vec3(.09,.25,.28),vec3(.62,.18,.096),stock):vec3(.72,.35,.09);
+			back=mix(vec3(.07,.045,.028),goods,item)*shelf;
+		}else if(style==2.){
+			float fold=.51+.38*cos(wall.x*54.);
+			back=mix(vec3(.52,.104,.058),vec3(.09,.35,.4),step(.5,wall.x))*fold;
+		}else if(style==4.){
+			back=vec3(.12,.32,.15)*panel*(.59+.41*shelf);
+		}else{
+			float rail=step(.45,wall.y)*step(wall.y,.49);
+			back*=.55+.47*step(.49,wall.y)-.45*rail;
 		}
-		ALBEDO=vec3(.009,.022,.028)+vec3(.028,.047,.062)*(1.-UV.y);
-		float blinds=step(.68,wall.y)*step(.21,fract(wall.y*21.));
+		back*=shade;
+		if(t.y<=depth+.00001) back=vec3(hit.y>.5?.18+.42*step(.83,fract(hit.z*3.)):.058);
+		float reveal=smoothstep(0.,.085,min(UV.x,1.-UV.x))*smoothstep(.0,.18,UV.y);
+		float angle=1.-abs(dot(NORMAL,VIEW));
+		vec3 sky=vec3(.085,.148,.19)*(.4+.6*angle)*(1.-UV.y);
+		ALBEDO=sky+back*.33*reveal;
 		float lit=world.y>3.6 ? .42+.33*sin(floor(world.x*.23)+floor(world.y/3.4)*6.8+floor(world.z*.23)) : 1.;
-		EMISSION=tone*(.09+display+lamp)*(.17+night_glow)*(.73+.4*bay)*lit*(1.-.52*blinds);
+		EMISSION=(back*(.31+lamp)+tone*(.046+1.14*lamp+1.65*pendant))*(.28+night_glow)*(.64+.45*bay)*lit*reveal;
 		ROUGHNESS=.2;
 		METALLIC=.32;
 	}

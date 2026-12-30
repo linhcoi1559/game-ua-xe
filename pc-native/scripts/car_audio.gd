@@ -28,6 +28,8 @@ func _ready() -> void:
 	player.stream = gen
 	player.volume_db = -5.5
 	add_child(player)
+	# Still shots run with Dummy audio. No mixer output is needed there.
+	if OS.get_cmdline_user_args().has("--still") and OS.get_cmdline_args().has("Dummy"): return
 	player.play()
 	playback = player.get_stream_playback() as AudioStreamGeneratorPlayback
 
@@ -67,12 +69,18 @@ func update_audio(car: FreeRoamCar, delta: float) -> void:
 	var turbo_gain := (0.045 if car.nitro_active else 0.018) * load_val * rpm_norm
 	var inv_rate := 1.0 / mix_rate
 
+	# Parameters are constant over this mixer buffer. Keep phases advancing
+	# even while silent, so bringing a voice back does not reset its pitch.
+	var tire_step := (780.0 + rpm_norm * 190.0) * inv_rate
+	var saw_gain := .32 + load_val * .26
+	var harmonic_gain := .16 + rpm_norm * .18
+	var combustion_gain := .36 + load_val * .24 + rpm_norm * .18
 	for _i in range(frames):
 		_phase1 = fposmod(_phase1 + firing_hz * inv_rate, 1.0)
 		_phase2 = fposmod(_phase2 + harm_hz * inv_rate, 1.0)
 		_phase_sub = fposmod(_phase_sub + sub_hz * inv_rate, 1.0)
 		_phase_turbo = fposmod(_phase_turbo + turbo_hz * inv_rate, 1.0)
-		_phase_tire = fposmod(_phase_tire + (780.0 + rpm_norm * 190.0) * inv_rate, 1.0)
+		_phase_tire = fposmod(_phase_tire + tire_step, 1.0)
 
 		# Fast deterministic PRNG white noise
 		_noise_seed = (_noise_seed * 1664525 + 1013904223) & 0x7fffffff
@@ -82,20 +90,20 @@ func update_audio(car: FreeRoamCar, delta: float) -> void:
 		var saw1 := 2.0 * _phase1 - 1.0
 		var saw2 := 2.0 * _phase2 - 1.0
 		var sub := sin(_phase_sub * TAU)
-		var comb := sub * 0.44 + saw1 * (0.32 + load_val * 0.26) + saw2 * (0.16 + rpm_norm * 0.18)
+		var comb := sub * 0.44 + saw1 * saw_gain + saw2 * harmonic_gain
 
 		# Soft saturation waveshaper for real exhaust grit
 		comb = tanh(comb * drive)
 		_lp_state += (comb - _lp_state) * lp_alpha
 
 		# Turbo whistle + exhaust pops
-		var turbo_sig := sin(_phase_turbo * TAU) * turbo_gain
-		var pop_sig := white * _pop_energy * (0.28 if sin(_phase_sub * TAU * 3.0) > 0.72 else 0.0)
+		var turbo_sig := sin(_phase_turbo * TAU) * turbo_gain if turbo_gain > 0. else 0.
+		var pop_sig := white * _pop_energy * (0.28 if _pop_energy > 0. and sin(_phase_sub * TAU * 3.0) > 0.72 else 0.0)
 
 		# Tire screech + wind rush
-		var screech := (sin(_phase_tire * TAU) * 0.65 + sin(_phase_tire * TAU * 1.49) * 0.35 + white * 0.22) * tire_level * 0.24
+		var screech := (sin(_phase_tire * TAU) * 0.65 + sin(_phase_tire * TAU * 1.49) * 0.35 + white * 0.22) * tire_level * 0.24 if tire_level > 0. else 0.
 		var wind := white * wind_level * 0.18
 
-		var sample := clampf((_lp_state * (0.36 + load_val * 0.24 + rpm_norm * 0.18)) + turbo_sig + pop_sig + screech + wind, -0.92, 0.92)
+		var sample := clampf(_lp_state * combustion_gain + turbo_sig + pop_sig + screech + wind, -0.92, 0.92)
 		buffer[_i] = Vector2(sample, sample)
 	playback.push_buffer(buffer)

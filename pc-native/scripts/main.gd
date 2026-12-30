@@ -27,6 +27,8 @@ var warm_pipelines: int
 var warm_physics: int
 var sample_start: int
 var moving_frames := 0
+var fast_frames := 0
+var fast_peak_us := 0
 var cycle_rain := OS.get_cmdline_user_args().has("--cycle-rain")
 var drive_start_frame := 120
 const DRIVE_FRAMES := 900
@@ -263,6 +265,9 @@ func _process(delta: float) -> void:
 				drive_events.append("us render %d physics %d last_tick %d cam %d audio %d traffic %d hud %d" % [physics_begin-process_end,physics_end-physics_begin,frame_start-physics_end,after_camera-frame_start,after_audio-after_camera,after_traffic-after_audio,tick-after_traffic])
 				drive_events.append("Frame %d ms %.3f km/h %.1f marks %d" % [frame_times.size(),(tick-previous_tick)*.001,car.speed_kmh,car.track_cursor])
 			if car.speed_kmh>10.: moving_frames += 1
+			if car.speed_kmh>=115.:
+				fast_frames += 1
+				fast_peak_us=maxi(fast_peak_us,tick-previous_tick)
 			if _smoke_frames-drive_start_frame>100 and car.speed_kmh<6. and OS.get_cmdline_user_args().has("--repeat-drive"):
 				drive_events.append("Restart frame %d" % (_smoke_frames-120))
 				drive_start_frame = _smoke_frames
@@ -278,6 +283,7 @@ func _process(delta: float) -> void:
 			print("New draw pipelines: ",int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))-warm_pipelines," physics ticks: ",Engine.get_physics_frames()-warm_physics)
 			print("Window: ",get_window().size," scale: ",get_viewport().scaling_3d_scale)
 			print("Frames above 10 km/h: ",moving_frames,"/",DRIVE_FRAMES)
+			print("Frames at 115+ km/h: ",fast_frames," peak ms: ",fast_peak_us*.001)
 			var worst_second := 0
 			var window_us := 0
 			for idx in frame_times.size():

@@ -3,17 +3,20 @@ extends RefCounted
 # Batch repeated masonry, ironwork and paving by city block.
 var heritage = preload("res://scripts/heritage.gd").new()
 var blocks := {}
+var small_props := {}
+var frontages := {}
 # One metre per texel. RGB stores window radiance, alpha stores lamp intensity.
 # Created once while the street meshes are built. The asphalt pass samples it
 # at the reflected source height, including for lights just outside the frame.
 var lights := Image.create(2048,2048,false,Image.FORMAT_RGBA8)
 const DISPLAY_LIGHTS := ["ff913b","ffb35a","76cae9","f5cb8f","8bd8bf","ff784c"]
 
-func mark_display(pos: Vector2, normal: Vector2, width: float, variant: int, seed_id: int):
+func mark_display(pos: Vector2, normal: Vector2, width: float, variant: int, seed_id: int, entrance: int):
 	var tint := Color.html(DISPLAY_LIGHTS[variant]).srgb_to_linear()
-	var lateral := normal.orthogonal()
+	var lateral := Vector2(normal.y,-normal.x)
 	for side in [-1.,1.]:
-		var center: Vector2 = pos+normal*.48+lateral*width*.307*side
+		var slot:float = 0. if side==entrance else side
+		var center: Vector2 = pos+normal*.48+lateral*width*.307*slot
 		var gain := .56+.43*absf(sin(seed_id*.031+side))
 		var px := Vector2i((center+Vector2.ONE*1024.).floor())
 		if px.x<2 or px.y<2 or px.x>2045 or px.y>2045: continue
@@ -98,8 +101,11 @@ func orient(p: Vector2, n: Vector2):
 func box(x,y,z,w,h,d,color,tilt=0.0):
 	var t := frame * Transform3D(Basis(Vector3.RIGHT,tilt)*Basis.from_scale(Vector3(w,h,d)),Vector3(x,y,z))
 	var k := cell(Vector2(t.origin.x,t.origin.z))
-	if not blocks.has(k): blocks[k] = []
-	blocks[k].append([t,Color(color)])
+	# Cull small, opaque fittings separately from the skyline and lit geometry.
+	var tint := Color(color)
+	var batch := small_props if tint.a==1. and maxf(w,maxf(h,d))<.54 else blocks
+	if not batch.has(k): batch[k] = []
+	batch[k].append([t,tint])
 
 func branch(t: Transform3D):
 	var k := cell(Vector2(t.origin.x,t.origin.z))
@@ -155,7 +161,18 @@ func shop_display(x: float,w: float,kind: int,seed_id: int):
 			box(x+k*w*.076,1.08,.51,.21,.023,.15,"bcb599")
 			box(x+k*w*.076,1.15,.51,.099,.12,.1,"f3d9b5")
 		if kind==4:
-			for j in 5: box(x+(j-2)*w*.047,1.38,.46,.13,.09+.06*(j%2),.14,"51662b")
+			box(x,1.32,.51,w*.26,.052,.23,wood)
+			for j in 5: box(x+(j-2)*w*.047,1.43,.51,.13,.17,.14,"51662b")
+		elif kind==0:
+			for shelf in [1.43,1.72]:
+				box(x,shelf,.48,w*.24,.041,.15,wood)
+				for j in 4:
+					box(x+(j-1.5)*w*.053,shelf+.12,.49,.16,.185,.113,"b9854d" if j%2 else "ebe1c7")
+		else:
+			# Stacks of bowls and lacquered chopstick holders.
+			for j in 3:
+				box(x,1.12+j*.061,.53,.26+j*.018,.049,.17,"f6ead9")
+			box(x+w*.106,1.21,.53,.108,.27,.12,"943c20")
 	elif kind==1:
 		for j in 3:
 			box(x,.89+j*.37,.495,w*.286,.04,.2,wood)
@@ -165,7 +182,8 @@ func shop_display(x: float,w: float,kind: int,seed_id: int):
 		box(x,2.29,.48,.04,.66,.07,wood)
 		box(x,1.99,.46,w*.27,.035,.08,wood)
 		for k in 6:
-			box(x+(k-2.5)*w*.044,1.52+.05*(k%2),.47,w*.041,.93-.1*(k%2),.065,PAINT[(seed_id+k)%6])
+			var fabric: String = ["eaad63","924338","336368","d6bfb3","9e724c","355077"][(seed_id+k)%6]
+			box(x+(k-2.5)*w*.044,1.52+.05*(k%2),.47,w*.041,.93-.1*(k%2),.065,fabric)
 
 func roof_terrace(poly: PackedVector2Array,h: float,id: int,center: Vector2):
 	var pick := absi(hash(id+97))%6
@@ -233,6 +251,30 @@ func facade_trim(w: float, h: float, seed_id: int):
 		if floor_id>0:
 			box(0,base-.067,.38,w,.16,.43,stone)
 			box(0,base-.18,.33,w,.063,.41,metal)
+		# Separate projecting hoods, woven blinds and full-width tiled eaves.
+		if module==1 and floor_id<2:
+			for sash in [-1,0,1]:
+				var cx:float = sash*w/3.
+				var top := base+lift*.848
+				box(cx,top,.62,w*.293,.076,.83,"8c4933",.25)
+				box(cx,top-.112,1.018,w*.30,.092,.075,"642f22")
+				if (seed_id>>(8+floor_id))%3==sash+1:
+					var drop := lift*.32
+					box(cx,top-.13-drop*.5,.91,w*.254,drop,.038,Color(.74,.54,.32,.705))
+					box(cx,top-.13-drop,.91,w*.27,.063,.074,"694229")
+		elif module==2 and floor_id==0:
+			box(0,base+lift*.88,.54,w,.108,1.08,metal,.26)
+			box(0,base+lift*.88-.17,1.05,w,.085,.09,stone)
+		elif module==0 and floor_id==0:
+			# A pair of traditional painted folding shutters stood partly open.
+			for side in [-1,1]:
+				var bx:float = w*.25*side
+				var pivot := frame
+				frame = frame.translated_local(Vector3(bx+side*w*.119,base+lift*.46,.43)).rotated_local(Vector3.UP,-side*.56)
+				box(side*.157,0,0,.32,lift*.51,.064,metal)
+				for band in [-.21,.21]:
+					box(side*.157,lift*band,.04,.32,.046,.024,stone)
+				frame = pivot
 		if module<2 and floor_id<2:
 			var count := 2+module
 			for bay in count:
@@ -251,6 +293,34 @@ func facade_trim(w: float, h: float, seed_id: int):
 			profile(Vector2(side*w*.44,h+.21),peak,.46,.135,stone)
 		box(0,h+.43,.37,.4,.4,.3,stone)
 		box(0,h+.43,.54,.23,.23,.072,metal)
+
+# Each OSM footprint is independent. Check nearby shops that face the same
+# way, including the far side of a grid boundary, once at construction time.
+func choose_frontage(p:Vector2,n:Vector2,seed_id:int) -> Vector4i:
+	var key := Vector2i((p/18.).floor())
+	var used := Vector4i.ZERO
+	for x in range(key.x-1,key.x+2):
+		for z in range(key.y-1,key.y+2):
+			for other in frontages.get(Vector2i(x,z),[]):
+				var offset:Vector2 = other.pos-p
+				if offset.length_squared()>324. or absf(n.dot(offset))>4. or n.dot(other.normal)<.82: continue
+				var v:Vector4i = other.picks
+				used.x |= 1<<v.x
+				used.y |= 1<<v.y
+				used.z |= 1<<v.z
+				used.w |= 1<<v.w
+	var picks := Vector4i(free_slot((seed_id>>7)%6,6,used.x),
+		free_slot(seed_id%4,4,used.y),free_slot((seed_id>>20)%6,6,used.z),
+		free_slot((seed_id>>4)%3,3,used.w))
+	if not frontages.has(key): frontages[key]=[]
+	frontages[key].append({"pos":p,"normal":n,"picks":picks})
+	return picks
+
+func free_slot(start:int,count:int,mask:int) -> int:
+	for i in count:
+		var slot := posmod(start-i,count)
+		if not (mask & (1<<slot)): return slot
+	return start
 
 func facade(poly: PackedVector2Array, height: float, id: int):
 	var bounds := Rect2(poly[0],Vector2.ZERO)
@@ -278,17 +348,20 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			if clearance(p)<.4: continue
 			orient(p,n)
 			var seed_id := absi(hash(Vector2i(id,i*100+b)))
-			var variant := seed_id%6
-			mark_display(p,n,w,variant,seed_id)
-			var paint: String = PAINT[(variant+absi(hash(id+73))%6)%6]
+			var picks := choose_frontage(p,n,seed_id)
+			var variant := picks.x
+			var facade_seed := seed_id-seed_id%4+picks.y
+			var entrance := picks.w-1 if w>4.6 else 0
+			mark_display(p,n,w,variant,seed_id,entrance)
+			var paint: String = PAINT[picks.z]
 			var kind := absi(hash(Vector2i(id+41,b)))%7
 			if id in [950001,950002,950003]: kind = [2,3,0][id-950001]
 			var style := absi(hash(id+b*71))%5
 			var web_front := height>=6. and gap>1.12 and w>3.7
 			if web_front:
-				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else seed_id)
+				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else facade_seed)
 				if height<=18.7 and gap>1.32:
-					facade_trim(w,height,seed_id)
+					facade_trim(w,height,facade_seed)
 					balcony_garden(w,height,seed_id)
 			else:
 				if height<23. and w>3.9:
@@ -350,34 +423,50 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 								box(center+w*.18*hinge,sill+1.,.22,w*.072,2.04,.19,timber)
 			# Shadowed vestibule behind projecting display windows.
 			var bronze := "a87c46" if variant%2 else "533c2c"
+			if gap>1.15 and variant in [0,3,5]:
+				# Slatted shop plinth and a framed menu at the display edge.
+				var menu_x := w*(-.405 if entrance>=0 else .405)
+				box(menu_x,1.24,.61,.44,.73,.072,"9a6b3c")
+				box(menu_x,1.24,.657,.38,.66,.026,"172929")
+				for row in 5:
+					box(menu_x,1.47-row*.102,.679,.31-.045*(row%3),.029,.018,"f0d3a1")
+				for side in [-1,1]:
+					var slot:float = 0. if side==entrance else side
+					for rail in 4:
+						box(slot*w*.307,.19+rail*.14,.467,w*.29,.105,.05,bronze)
 			box(0,1.38,.05,w-.2,2.76,.095,"171d1c")
-			box(0,1.27,.11,w*.265,2.44,.055,"23312f")
-			# Glazed paired doors with timber kick panels and a transom.
-			box(0,2.15,.19,w*.28,.08,.096,bronze)
-			box(0,1.33,.155,.048,2.45,.05,bronze)
-			for leaf in [-1,1]:
-				var dx:float = leaf*w*.071
+			var door := entrance*w*.307
+			box(door,1.27,.11,w*.265,2.44,.055,"23312f")
+			box(door,2.15,.19,w*.28,.08,.096,bronze)
+			box(door,1.33,.155,.048,2.45,.05,bronze)
+			box(door,.15,.29,w*.31,.15,.54,"746a5e")
+			for side in [-1,1]:
+				var dx:float = door+side*w*.071
 				box(dx,.55,.163,w*.129,.55,.045,bronze)
 				box(dx,.55,.193,w*.105,.39,.026,paint)
 				box(dx,1.46,.146,w*.118,1.22,.014,Color(.17,.22,.26,.765))
-			box(0,.15,.29,w*.31,.15,.54,"746a5e")
-			for side in [-1,1]:
-				var x: float = side*w*.307
-				box(side*.14*w,1.4,.19,.095,2.74,.36,bronze)
-				box(side*.034,1.24,.185,.02,.54,.066,"bc955f")
+				box(door+side*.14*w,1.4,.19,.095,2.74,.36,bronze)
+				box(door+side*.046,1.24,.185,.026,.54,.066,"bc955f")
+				var x: float = 0. if side==entrance else side*w*.307
 				box(x,.4,.23,w*.31,.65,.44,paint)
 				box(x,.74,.245,w*.31,.052,.48,bronze)
 				box(x,1.76,.4,w*.3,1.97,.035,Color(.19,.26,.28,.22+variant*.08))
 				box(x,2.54,.42,w*.31,.066,.09,bronze)
 				box(x,2.69,.23,w*.31,.09,.48,"e6c08a")
-				for bar in [-1,0,1]:
-					box(x+bar*.146*w,1.72,.426,.046,2,.065,bronze)
+				for bar in [-1,1]:
+					box(x+bar*.146*w,1.72,.426,.052,2,.065,bronze)
+				if variant in [1,2,3]:
+					box(x,1.72,.426,.038,2,.065,bronze)
+				else:
+					box(x,2.27,.44,w*.295,.046,.065,bronze)
 				if clearance(p)>.82: shop_display(x,w,variant,seed_id)
 				if variant in [0,4,5]:
-					for k in 3:
-						box(x+(k-1)*w*.089,2.36,.46,.018,.58,.018,"382418")
-						box(x+(k-1)*w*.089,2.05,.46,.17,.13,.11,"d59852")
-						box(x+(k-1)*w*.089,1.98,.46,.105,.066,.095,Color(1.,.81,.48,.84))
+					var lamps := 1 if variant==4 else 2
+					for k in lamps:
+						var lx := x+(k-(lamps-1)*.5)*w*.145
+						box(lx,2.39,.46,.018,.51,.018,"382418")
+						box(lx,2.11,.46,.25,.14,.17,paint)
+						box(lx,2.03,.46,.18,.06,.14,Color(1.,.81,.48,.84))
 				elif variant==3:
 					for shelf in [1.04,1.53,2.02]:
 						box(x,shelf,.46,w*.28,.04,.08,bronze)
@@ -402,7 +491,7 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			var light_color:=Color.html(DISPLAY_LIGHTS[variant])
 			light_color.a=.84
 			box(0,2.81,.34,w*.91,.042,.064,light_color)
-			if gap>1.65 and clearance(p+n*1.36)>.18 and seed_id%3==0:
+			if gap>1.65 and clearance(p+n*1.36)>.18 and variant in [4,5]:
 				var sx:=w*.45
 				box(-sx,3.74,.68,.063,.08,1.27,"38291c")
 				box(-sx,3.44,1.14,.04,.58,.04,"2a221b")
@@ -414,25 +503,26 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			box(0,height,.1,w,.28,.38,"dfc99d")
 			for side in [-1,1]:
 				box(side*(w*.5-.14),height*.5,.07,.24,height,.16,"baaa91" if style else "484942")
-			if gap>1.6 and clearance(p+n*1.32)>.1 and (variant==0 or kind==2):
+			if gap>1.6 and clearance(p+n*1.32)>.1 and variant in [0,4]:
 				# Cantilevered cafe awning, brass piping and narrow wooden soffit.
-				var canvas := "265549" if variant==0 else "89462e"
+				var canvas := "1a554e" if variant==0 else "9a4a25"
 				box(0,2.69,.85,w,.105,1.41,canvas,.19)
 				box(0,2.48,1.53,w,.23,.083,canvas)
 				box(0,2.4,1.58,w,.034,.03,"e9cc91")
 				for side in [-1,1]:
 					box(w*.42*side,2.37,.9,.053,.055,1.38,bronze,-.29)
-			elif style not in [0,3] and clearance(p)>1.4 and clearance(p+n*1.32)>.1:
+			elif variant in [1,2] and clearance(p)>1.4 and clearance(p+n*1.32)>.1:
 				for stripe in 9:
-					var cloth: String = "e5cd9f" if variant%2 and stripe%2 else paint
+					var cloth: String = "f1d9ac" if stripe%2 else ("973c2b" if variant==1 else paint)
 					box((stripe-4)*w/9,2.66,.72,w/9,.075,1.23,cloth,.28)
 					box((stripe-4)*w/9,2.41,1.30,w/9,.18,.06,cloth)
 			var label := Label3D.new()
 			var names := ["MỘC • COFFEE","BÁNH MÌ 36","GẤM PHỐ","SÁCH CŨ","SEN TÂY HỒ","BÚN CHẢ"]
 			var local_names := ["HỒNG VÂN","BẾP NHỎ","TƠ TẰM","THƯ QUÁN","HƯƠNG SEN","BÚN THANG"]
-			label.text = [SHOPS,names,local_names][(seed_id%13)/5][variant]
+			var trades := ["CÀ PHÊ NÂU","LÒ BÁNH","TIỆM MAY","SÁCH XƯA","TRÀ MỘC","BÚN RIÊU"]
+			label.text = [SHOPS,names,local_names,trades][(seed_id>>14)%4][variant]
 			label.font_size = 78
-			label.pixel_size = minf(.0052,w/740)
+			label.pixel_size = minf(.0056,w/750)
 			label.modulate = Color("ffe6b0")
 			label.outline_size = 2
 			label.transform = frame.translated_local(Vector3(0,3.15,.339))
@@ -557,8 +647,21 @@ func finish():
 	mat.set_shader_parameter("grain",load("res://assets/pbr/plastered_wall_02_diff.jpg"))
 	parent.building_shader_mats.append(mat)
 	mesh.material = mat
+	var fittings := BoxMesh.new()
+	var solid := StandardMaterial3D.new()
+	solid.vertex_color_use_as_albedo = true
+	solid.roughness = .74
+	fittings.material = solid
+	var far_count := build_batches(blocks,mesh,120.)
+	var near_count := build_batches(small_props,fittings,58.)
+	print("Street details: ",far_count+near_count," near only: ",near_count)
+	frontages.clear()
+	roads.clear()
+
+func build_batches(groups:Dictionary,mesh:BoxMesh,distance:float) -> int:
 	var total := 0
-	for items in blocks.values():
+	var distant := is_same(groups,blocks)
+	for items in groups.values():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
@@ -571,11 +674,11 @@ func finish():
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visibility_range_end = 120
+		node.visibility_range_end = distance
+		node.visibility_range_end_margin = 6.
 		parent.add_child(node)
-		node.add_to_group("street_detail")
-	print("Street details: ", total)
-	blocks.clear()
-	roads.clear()
+		if distant: node.add_to_group("street_detail")
+	groups.clear()
+	return total
 
 

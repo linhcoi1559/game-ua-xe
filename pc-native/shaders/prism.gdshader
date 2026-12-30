@@ -17,10 +17,15 @@ void fragment(){
 		+tap(uv+vec2(0.,px.y))+tap(uv-vec2(0.,px.y)))*.25;
 	c+=clamp(c-around,vec3(-.129),vec3(.164))*.36;
 	float edge=smoothstep(.04,.38,vig)*speed_fx;
+	// A short streak needs only its weighted centre. Keep the three taps
+	// for the longest streaks at the outer edge during high-speed driving.
 	if(edge>.015){
 		vec2 step_uv=off*edge*.036;
-		vec3 streak=(tap(uv-step_uv*.5)+tap(uv-step_uv)+tap(uv-step_uv*1.65)+c)*.25;
-		c=mix(c,streak,edge*.78);
+		vec3 streak=tap(uv-step_uv*1.05);
+		if(edge>.22){
+			streak=(tap(uv-step_uv*.5)+streak+tap(uv-step_uv*1.65))/3.;
+		}
+		c=mix(c,streak,edge*.585);
 	}
 	float y=luma(c);
 	c=(c-.34)*mix(1.085,1.04,night)+.348;

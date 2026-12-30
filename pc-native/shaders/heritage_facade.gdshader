@@ -32,7 +32,9 @@ void fragment(){
 	float day=1.-smoothstep(.025,.21,night_glow);
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	float closeup=1.-smoothstep(35.,83.,length(VERTEX));
-	if(tile<3.){
+	// Retain silhouette and broad shading beyond the range of fine plaster detail.
+	if(tile<3. && closeup>0.){
+
 		// Physical texture scale stays constant when different lots stretch the mesh.
 		vec2 st=meters*.37+paint_seed*8.;
 		vec3 plaster=texture(plaster_diff,st).rgb;
@@ -42,11 +44,13 @@ void fragment(){
 		float storey=mod(elevation,3.4);
 		float shade=1.-smoothstep(0.,.8,3.4-storey);
 		float drip=(1.-smoothstep(.0,.74,.78-storey))*step(storey,.78);
-		vec3 pigment=mix(vec3(.67,.8,.86),vec3(1.1,.84,.6),paint_seed);
+		vec3 pigment=paint_seed<.33?vec3(.53,.81,.78):
+			(paint_seed<.64?vec3(1.15,.78,.51):vec3(.94,.89,.79));
 		float wear=(.17+.43*shade+.25*drip)*clamp(.94-run,0.,1.);
-		ALBEDO*=mix(vec3(1.),pigment,day*(tile==0.?.84:.14));
-		ALBEDO*=(.62+.67*plaster)*(1.-wear)*(.96-.25*shade);
-		ROUGHNESS=.51+.45*rough;
+		float tint=tile==0.?.94:.17;
+		ALBEDO*=mix(vec3(1.),pigment,(.51+.49*day)*tint*closeup);
+		ALBEDO*=mix(vec3(1.),(.62+.67*plaster)*(1.-wear)*(.96-.25*shade),closeup);
+		ROUGHNESS=mix(.84,.51+.45*rough,closeup);
 		vec3 along=mat3(VIEW_MATRIX)*facade_axis;
 		vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
 		NORMAL=normalize(NORMAL+closeup*(along*bump.x+up*bump.y)*.55);
@@ -55,7 +59,7 @@ void fragment(){
 		float phase=elevation*68.;
 		float relief=closeup*(1.-smoothstep(1.2,3.7,fwidth(phase)));
 		vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
-		ALBEDO=mix(ALBEDO,vec3(.038,.104,.085),.57)*(1.+relief*.46*sin(phase));
+		ALBEDO=mix(ALBEDO,mix(vec3(.035,.123,.103),vec3(.166,.061,.028),step(.55,paint_seed)),.78)*(1.+relief*.46*sin(phase));
 		NORMAL=normalize(NORMAL+relief*.5*up*cos(phase));
 		ROUGHNESS=.54;
 	}
