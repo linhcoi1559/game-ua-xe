@@ -8,6 +8,7 @@ uniform float night_glow;
 varying vec2 meters;
 varying vec3 facade_axis;
 instance uniform float paint_seed;
+instance uniform float finish_id;
 varying vec3 pos;
 varying float elevation;
 varying float glass_offset;
@@ -44,13 +45,31 @@ void fragment(){
 		float storey=mod(elevation,3.4);
 		float shade=1.-smoothstep(0.,.8,3.4-storey);
 		float drip=(1.-smoothstep(.0,.74,.78-storey))*step(storey,.78);
-		vec3 pigment=paint_seed<.33?vec3(.53,.81,.78):
-			(paint_seed<.64?vec3(1.15,.78,.51):vec3(.94,.89,.79));
+		// Neighbouring bays use distinct finishes selected by the street grid.
+		vec3 pigment=finish_id==0.?vec3(.42,.89,.83):
+			finish_id==1.?vec3(1.19,.66,.337):
+			finish_id==2.?vec3(.54,.72,.91):
+			finish_id==3.?vec3(1.04,.93,.73):
+			finish_id==4.?vec3(.56,.79,.47):vec3(1.12,.57,.46);
 		float wear=(.17+.43*shade+.25*drip)*clamp(.94-run,0.,1.);
 		float tint=tile==0.?.94:.17;
 		ALBEDO*=mix(vec3(1.),pigment,(.51+.49*day)*tint*closeup);
 		ALBEDO*=mix(vec3(1.),(.62+.67*plaster)*(1.-wear)*(.96-.25*shade),closeup);
 		ROUGHNESS=mix(.84,.51+.45*rough,closeup);
+		// Bonded masonry at a fixed metre scale. Filter mortar at oblique angles.
+		if(tile==0. && (finish_id==1. || finish_id==3. || finish_id==5.)){
+			bool brick=finish_id==5.;
+			vec2 unit=meters/(brick?vec2(.31,.108):vec2(.88,.39));
+			vec2 pixel=clamp(fwidth(unit),vec2(.002),vec2(.49));
+			unit.x+=.5*mod(floor(unit.y),2.);
+			vec2 rim=fract(unit)-.5;
+			vec2 joint=smoothstep(.46-pixel*.52,.49+pixel*.52,abs(rim));
+			float fade=closeup*(1.-smoothstep(.14,.48,max(pixel.x,pixel.y)));
+			float tone=fract(dot(floor(unit),vec2(.314,.873))+paint_seed);
+			if(brick) ALBEDO=mix(ALBEDO,vec3(.43,.13,.066)*(.55+plaster)*occlusion,closeup*.81);
+			ALBEDO*=1.+fade*((tone-.5)*.26+max(joint.x,joint.y)*(brick?.58:-.42));
+			bump+=joint*sign(rim)*fade*.65;
+		}
 		vec3 along=mat3(VIEW_MATRIX)*facade_axis;
 		vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
 		NORMAL=normalize(NORMAL+closeup*(along*bump.x+up*bump.y)*.55);

@@ -232,7 +232,7 @@ func balcony_garden(w:float, height:float, seed_id:int):
 
 # Packed facade modules have two or three bays and a fixed 3.4 m shop floor.
 # Match the vertical stretch in Heritage.upper, including mixed arched/flat floors.
-func facade_trim(w: float, h: float, seed_id: int):
+func facade_trim(w: float, h: float, seed_id: int, finish: int):
 	var levels := clampi(roundi(h/3.4),2,5)
 	var lift := (h-3.4)/float(levels-1)
 	var module := seed_id%4
@@ -327,7 +327,19 @@ func facade_trim(w: float, h: float, seed_id: int):
 	box(0,h-.06,.49,w,.19,.39,teeth)
 	box(0,h+.085,.43,w+.09,.119,.73,stone)
 	box(0,h+.177,.46,w+.12,.069,.79,metal)
-	if module in [0,3]:
+	if finish in [1,4] and module!=1:
+		# Stepped parapet with a contrasting central rib and glazed coping.
+		for tier in 3:
+			var span:float = w*(.94-.245*tier)
+			box(0,h+.34+.24*tier,.25,span,.265,.36,stone)
+			box(0,h+.45+.24*tier,.28,span+.047,.054,.43,metal)
+		for rib in [-1,0,1]:
+			box(rib*.172,h+.63,.495,.104,.88-.21*absf(rib),.128,metal)
+	elif finish==2 and module!=1:
+		for j in 9:
+			box((j-4)*w*.112,h+.51,.36,.115,.61,.16,stone)
+		box(0,h+.82,.36,w*.96,.1,.28,stone)
+	elif module in [0,3]:
 		var peak := Vector2(0,h+.82)
 		for side in [-1,1]:
 			box(side*w*.22,h+.50,.315,w*.44,.64,.14,Color(Color(stone),.914 if side<0 else .925))
@@ -400,9 +412,9 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			var style := absi(hash(id+b*71))%5
 			var web_front := height>=6. and gap>1.12 and w>3.7
 			if web_front:
-				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else facade_seed)
+				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else facade_seed,picks.z)
 				if height<=18.7 and gap>1.32:
-					facade_trim(w,height,facade_seed)
+					facade_trim(w,height,facade_seed,picks.z)
 					balcony_garden(w,height,seed_id)
 			else:
 				if height<23. and w>3.9:
@@ -514,13 +526,27 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 						for k in 8:
 							var book_h := .19+.15*absf(sin(seed_id+k+shelf))
 							box(x+(k-3.5)*w*.032,shelf+book_h*.5,.45,w*.027,book_h,.05,PAINT[(seed_id+k)%6])
-			if style in [0,3]:
+			# Segmented fabric shades leave the entrance and shop lettering clear.
+			var shades := variant in [3,5] and gap>1.55 and clearance(p+n*1.28)>.18
+			if shades:
+				for j in [-1,0,1]:
+					if j==entrance: continue
+					var cx:float = j*w*.307
+					var cloth := Color(Color(paint),.774)
+					box(cx,2.62,.817,w*.303,.071,1.04,cloth,.32)
+					box(cx,2.375,1.313,w*.303,.18,.045,cloth)
+					box(cx,2.284,1.317,w*.303,.031,.054,"e6bd82")
+			elif style in [0,3]:
 				box(0,2.83,.43,w,.11,.91,"262d2b")
 			elif clearance(p)>1.25:
 				box(w*.4,3.63,.66,.055,.055,1.18,"302c24")
 				box(w*.4,3.12,.86,.145,.82,.71,paint)
 				box(w*.4,3.44,.86,.16,.035,.73,"d6b885")
-			box(0,3.18,.15,w-.06,.73,.29,paint)
+			var fascia := Color(Color(paint),.996) if variant in [0,3,5] else Color(paint)
+			box(0,3.18,.15,w-.06,.73,.29,fascia)
+			if variant in [1,4]:
+				box(0,3.18,.311,w*.76,.49,.036,"d4b47c")
+				box(0,3.18,.333,w*.75,.435,.018,paint)
 			for edge_y in [2.91,3.47]:
 				box(0,edge_y,.306,w-.16,.023,.027,"d5af74")
 			for side in [-1,1]:
@@ -566,7 +592,7 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			label.pixel_size = minf(.0056,w/750)
 			label.modulate = Color("ffe6b0")
 			label.outline_size = 2
-			label.transform = frame.translated_local(Vector3(0,3.15,.339))
+			label.transform = frame.translated_local(Vector3(0,3.15,.358))
 			label.visibility_range_end = 48
 			label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			label.double_sided = false
@@ -630,6 +656,18 @@ func promenade(a:Vector2,b:Vector2,landing:Vector2):
 		box(-span*.5,1.146,0,.126,.08,.126,"273c37")
 		box(0,1.,0,span+.02,.082,.092,"263b37")
 		box(0,.49,0,span+.02,.061,.072,"36504a")
+		# Occasional railing baskets, anchored to both horizontal rails.
+		var basket := absi(hash(Vector2i((mid*10.).round())))
+		if span>1.65 and basket%5==0:
+			box(0,.83,0,1.42,.32,.408,"804933")
+			box(0,.96,0,1.49,.065,.456,"bd8051")
+			for side in [-1,1]:
+				box(side*.54,.782,0,.046,.56,.472,"32453c")
+				vine(side*.38,1.09,side*.25,basket+side)
+			for j in 7:
+				var size := .22+.083*sin(j*4.2+basket)
+				var t := Basis(Vector3.UP,j*2.4)*Basis.from_scale(Vector3(.245,size,.22))
+				shrubs.append(frame*Transform3D(t,Vector3((j-3)*.197,1.+size*.42,0)))
 		var rods := maxi(2,roundi(span/.29))
 		for rod in range(1,rods):
 			box(span*(float(rod)/rods-.5),.746,0,.03,.508,.034,"334b47")
@@ -734,6 +772,13 @@ func dress(trees: Array[Vector3]):
 			box(0,.58,0,2.13,.1,.83,"cfb896")
 			box(0,.14,0,2.14,.11,.85,"57483d")
 			box(0,.493,0,2.07,.052,.805,"b99c76")
+			if kind in [0,3,6]:
+				# Fan of tall foliage behind the low border.
+				for j in 5:
+					var tilt := (j-2)*.32
+					var fan := Basis(Vector3.BACK,tilt)*Basis(Vector3.UP,j*2.4)
+					var crown := fan*Basis.from_scale(Vector3(.231,.448,.24))
+					shrubs.append(frame*Transform3D(crown,Vector3(-tilt*.49,1.13-.34*absf(tilt),-.1)))
 			for i in 9:
 				var h := .23+.17*sin(i*7+p.x)+.09*cos(p.y*1.5)
 				var rot := Basis(Vector3.UP,i*2.4)

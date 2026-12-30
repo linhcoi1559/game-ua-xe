@@ -56,11 +56,23 @@ void fragment(){
 			NORMAL=normalize(NORMAL+across*(fade*.46*slope));
 			ALBEDO*=column?.86+.19*fade*groove:.94-.59*fade*groove;
 		}
+		if(COLOR.a>.992 && COLOR.a<.999){
+			// Grain follows the signboard rather than the world axes.
+			float wood=texture(grain,UV*vec2(1.3,5.6)).r;
+			ALBEDO*=.62+1.74*wood;
+			ROUGHNESS=.42+.26*wood;
+		}
 		if(COLOR.a>.78 && COLOR.a<.91){
 			float edge=smoothstep(.0,.12,min(UV.x,1.-UV.x));
 			EMISSION=COLOR.rgb*night_glow*(1.35+1.33*edge);
 			ROUGHNESS=.29;
 		}
+	}else if(COLOR.a>.768){
+		float u=UV.x*5.;
+		float aa=clamp(fwidth(u),.008,.22);
+		float stripe=smoothstep(.37-aa,.37+aa,abs(fract(u)-.5));
+		ALBEDO=mix(COLOR.rgb,vec3(.72,.56,.33),stripe)*(.84+.13*cos(6.283*u));
+		ROUGHNESS=.91;
 	}else if(COLOR.a>.75){
 		// Entrance glass is darker than the illuminated display on either side.
 		float transom=1.-smoothstep(.01,.026,abs(UV.y-.24));

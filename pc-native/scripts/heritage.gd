@@ -41,7 +41,7 @@ func _init():
 		model.surface_set_material(0,foliage if index<6 else facade)
 		meshes.append(model)
 
-func upper(root:Node3D, frame:Transform3D, w:float, h:float, seed_id:int):
+func upper(root:Node3D, frame:Transform3D, w:float, h:float, seed_id:int, finish:int):
 	var levels := clampi(roundi(h/3.4),2,5)
 	var part := MeshInstance3D.new()
 	if h>18.7:
@@ -53,6 +53,7 @@ func upper(root:Node3D, frame:Transform3D, w:float, h:float, seed_id:int):
 	var stretch := (h-3.4)/((levels-1)*3.4)
 	part.transform = frame*Transform3D(Basis.from_scale(Vector3(w/6.4,stretch,1)),Vector3.UP*3.4*(1.-stretch))
 	part.set_instance_shader_parameter("paint_seed",float(seed_id%997)/997.)
+	part.set_instance_shader_parameter("finish_id",float(finish if h<=18.7 else absi(hash(seed_id))%6))
 	part.visibility_range_end = 108
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(part)
