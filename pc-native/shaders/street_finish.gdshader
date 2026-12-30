@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/city_glass.gdshaderinc"
 uniform sampler2D stone : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic;
 uniform float night_glow = .12;
@@ -132,6 +133,8 @@ void fragment(){
 		ALBEDO=sky+back*.33*reveal;
 		float lit=world.y>3.6 ? .42+.33*sin(floor(world.x*.23)+floor(world.y/3.4)*6.8+floor(world.z*.23)) : 1.;
 		EMISSION=(back*(.31+lamp)+tone*(.046+1.14*lamp+1.65*pendant))*(.28+night_glow)*(.64+.45*bay)*lit*reveal;
+		vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
+		EMISSION+=city_glass(world,normalize(axis),eye,bay)*reveal*.47;
 		ROUGHNESS=.2;
 		METALLIC=.32;
 	}

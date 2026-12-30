@@ -375,6 +375,25 @@ func free_slot(start:int,count:int,mask:int) -> int:
 		if not (mask & (1<<slot)): return slot
 	return start
 
+# Match the level bands in Heritage.upper. One finish per building, with
+# continuous slab edges across bays. All pieces use the static street batches.
+func tower_trim(w:float,h:float,seed_id:int):
+	var levels := 6 if h<23.8 else (8 if h<32.3 else (11 if h<45.9 else 16))
+	var lift := (h-3.4)/(levels-1)
+	var trim:String = ["826347","425766","48635e","504841"][(seed_id>>6)%4]
+	var modern := seed_id%2==1
+	for side in [-1,1]:
+		var x:float = side*(w*.5-.09)
+		box(x,(3.4+h)*.5,.53,.16,h-3.4,.66,trim)
+		box(x,(3.4+h)*.5,.885,.062,h-3.4,.053,"ceb994")
+	for level in range(1,levels-1):
+		if not modern and level%3!=0: continue
+		var y := 3.4+level*lift
+		box(0,y,.51,w,.145,.93,trim)
+		box(0,y+.081,.974,w,.052,.093,"dccfb6")
+	box(0,h+.26,.51,w,.51,.38,trim)
+	box(0,h+.56,.47,w,.12,1.05,"c3bdad")
+
 func facade(poly: PackedVector2Array, height: float, id: int):
 	var bounds := Rect2(poly[0],Vector2.ZERO)
 	for pt in poly: bounds = bounds.expand(pt)
@@ -413,6 +432,8 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			var web_front := height>=6. and gap>1.12 and w>3.7
 			if web_front:
 				heritage.upper(parent,frame,w,height,absi(hash(id)) if height>18.7 else facade_seed,picks.z)
+				if height>18.7 and gap>1.42:
+					tower_trim(w,height,absi(hash(id)))
 				if height<=18.7 and gap>1.32:
 					facade_trim(w,height,facade_seed,picks.z)
 					balcony_garden(w,height,seed_id)

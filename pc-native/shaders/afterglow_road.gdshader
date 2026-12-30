@@ -124,14 +124,15 @@ void fragment(){
 		vec2 path=slope/2048.;
 		// Integrate over a longer stretch of the reflected ray at grazing
 		// angles. The mip level follows the spacing of adjacent samples.
-		float lod=clamp(log2(max(length(slope)*.48,1.)),0.,3.);
+		float lod=clamp(log2(max(length(slope)*.768,1.)),0.,3.);
 		vec3 light=vec3(0.);
-		for(int i=0;i<8;i++){
-			float h=.53+float(i)*.52+ripple;
+		for(int i=0;i<5;i++){
+			// Five midpoint samples over the same span, with wider mip footprints.
+			float h=.686+float(i)*.832+ripple;
 			vec4 emission=textureLod(city_lights,origin+path*h,lod);
 			float band=1.-smoothstep(2.6,4.1,h);
-			light+=emission.rgb*band*.21;
-			light+=vec3(1.,.59,.28)*emission.a*.08;
+			light+=emission.rgb*band*.336;
+			light+=vec3(1.,.59,.28)*emission.a*.128;
 		}
 		vec4 upper=textureLod(city_lights,origin+path*(5.12+ripple),lod+.5);
 		vec4 pole=textureLod(city_lights,origin+path*(6.55+ripple*1.4),lod+.28);

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 
 uniform vec3 base_tint : source_color = vec3(0.86, 0.78, 0.58);
+#include "res://shaders/city_glass.gdshaderinc"
 uniform sampler2D wall_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D wall_normal : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D wall_rough : filter_linear_mipmap_anisotropic;
@@ -53,24 +54,35 @@ void fragment() {
 		vec2 count=max(vec2(1.),round(vec2(width*mix(.30,.44,seed),80.*wall_data.a*mix(.30,.34,fract(seed*7.13)))));
 		vec2 grid=vec2(UV.x/(.18*width),vert/(80.*wall_data.a))*count;
 		vec2 f=fract(grid);
-		vec2 span=vert<3.15?vec2(.38,.37):vec2(.25,.28);
+		bool office=is_glass>.5 || style==0. || style==3.;
+		vec2 span=vert<3.15?vec2(.38,.37):(office?vec2(.456,.391):vec2(.25,.28));
 		vec2 pane=(f-.5)/(2.*span)+.5;
 		vec2 edge=abs(f-.5)-span;
 		vec3 t=normalize(mat3(VIEW_MATRIX)*vec3(v_normal.z,0.,-v_normal.x));
 		vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
 		vec2 bevel=(step(vec2(0.),edge)-step(vec2(.054),edge))*sign(f-.5);
-		float shutter=step(.22,seed)*step(.25,abs(f.x-.5))*step(abs(f.x-.5),.37)*step(abs(f.y-.5),.28)*step(3.15,vert);
+		float shutter=(office?0.:1.)*step(.22,seed)*step(.25,abs(f.x-.5))*step(abs(f.x-.5),.37)*step(abs(f.y-.5),.28)*step(3.15,vert);
 		vec3 wall=mix(col,vec3(.59,.45,.27),.26)*(.74+.38*plaster);
 		wall*=1.-(1.-smoothstep(.74,.94,f.y))*(.14+.16*smoothstep(.38,.82,aging));
 		wall=mix(wall,vec3(.044,.104,.075)*(.76+.24*sin(f.y*96.)),shutter);
 		wall*=1.-.3*step(.09,f.y)*step(f.y,.16)*step(abs(f.x-.5),.32);
 		wall+=vec3(.12,.10,.08)*(abs(bevel.y)*step(abs(f.x-.5),.30)+step(.44,abs(f.y-.5)));
+		if(office){
+			vec3 metal=mix(vec3(.055,.099,.129),vec3(.29,.21,.146),seed);
+			float cap=smoothstep(.91,.94,f.y);
+			wall=mix(metal*.42,metal*1.41,cap+step(.47,abs(f.x-.5))*.46);
+			METALLIC=.58;
+		}
 		ALBEDO=wall*mix(.51,1.,smoothstep(.0,1.65,vert));
-		ROUGHNESS=.78;
+		ROUGHNESS=office?.36:.78;
 		if(max(edge.x,edge.y)<0.){
 			float frame=max(step(.44,abs(pane.x-.5)),step(.45,abs(pane.y-.5)));
 			float bars=max(step(abs(pane.x-.5),.038),step(abs(pane.y-.56),.035));
 			float open_pane=1.-max(frame,bars);
+			if(office){
+				vec2 seam=abs(pane-vec2(.5,.74));
+				open_pane=smoothstep(.009,.029,min(seam.x,seam.y));
+			}
 			float reveal=smoothstep(0.,.10,pane.x)*smoothstep(0.,.10,1.-pane.x)*smoothstep(0.,.18,1.-pane.y);
 			float room=hash21(floor(grid)+seed*47.);
 			float curtain=step(.66,room)*smoothstep(.23,.39,abs(pane.x-.5));
@@ -81,6 +93,10 @@ void fragment() {
 			float shade=step(.69,room)*step(.58,pane.y)*(.53+.21*sin(pane.y*89.));
 			float pool=exp(-6.2*distance(pane,vec2(.26+.43*room,.67)));
 			EMISSION=(1.-shade)*(.52+.98*pool+.51*pane.y)*mix(vec3(1.,.61,.29),vec3(.72,.81,.93),step(.84,room))*night_glow*step(.43,room)*(.18+.57*room)*open_pane*reveal*(1.-curtain*.72);
+			vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
+			vec3 reflected=city_glass(v_world,normalize(v_normal),eye,room);
+			EMISSION+=reflected*open_pane*reveal*(office?1.08:.65)*(1.-.42*shade);
+			ALBEDO*=1.-.44*open_pane;
 		}else{
 			NORMAL=normalize(NORMAL+near_detail*(t*(.34*bevel.x+.24*detail.x)+up*(.38*bevel.y+.24*detail.y+.22*shutter*cos(f.y*96.))));
 		}
@@ -195,5 +211,11 @@ void fragment() {
 	float room_light = (.24+.56*lit_seed+.8*interior)*mix(.48,1.,blind)*(1.-.71*drape);
 	room_light *= mix(.24,1.,step(.32,lit_seed+.18*cos(wx*13.)));
 	EMISSION = room_light * warm_room * (1.-bars) * window_mask * is_lit * night_glow * (vert < 3.0 ? 0.49 : 0.41);
+	if(in_window && length(VERTEX)<135.){
+		vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
+		float mask=(1.-bars)*(.94-.41*drape)*(1.-smoothstep(91.,135.,length(VERTEX)));
+		EMISSION+=city_glass(v_world,normalize(v_normal),eye,lit_seed)*mask;
+		ALBEDO*=1.-.56*mask;
+	}
 	}
 }

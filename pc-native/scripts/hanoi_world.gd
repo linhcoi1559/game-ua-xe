@@ -1174,6 +1174,14 @@ func set_weather(idx: int) -> void:
 	env.fog_sun_scatter = .0 if is_night or is_rain else .16
 	env.tonemap_exposure = 1.04 if is_night else (.87 if is_sunset else .81)
 	env.glow_intensity = 1.08 if is_night else (.68 if is_rain else .41)
+	# Keep SSR for nearby glazing. Distant poles retain their glow and
+	# asphalt reflections beyond the range of per-pixel point lights.
+	var fast_night := is_night and reflections==1
+	env.ssr_max_steps = 6 if fast_night else 8
+	# The night asphalt already filters reflected light over multiple heights.
+	# Keep the full roughness pass for rain and the always-on SSR mode.
+	var quality := RenderingServer.ENV_SSR_ROUGHNESS_QUALITY_DISABLED if fast_night else int(ProjectSettings.get_setting("rendering/environment/screen_space_reflection/roughness_quality"))
+	RenderingServer.environment_set_ssr_roughness_quality(quality)
 	env.ssr_enabled = reflections == 2 or (reflections == 1 and (is_rain or is_night))
 	if daytime:
 		env.fog_density = .00165
@@ -1183,6 +1191,9 @@ func set_weather(idx: int) -> void:
 	var bld_glow := 1.06 if is_night else (.58 if is_rain else (.23 if is_sunset else .02))
 	for sm in building_shader_mats:
 		sm.set_shader_parameter("night_glow", bld_glow)
+		sm.set_shader_parameter("glass_cloud",sky_mat.get_shader_parameter("luce"))
+		sm.set_shader_parameter("glass_sun",sun)
+		sm.set_shader_parameter("glass_weather",Vector3(float(preset.dusk),float(preset.rainCloud),float(preset.cityNight)))
 
 	kerb.mat.set_shader_parameter("wet",float(is_rain))
 	if asphalt_mat:
@@ -1196,6 +1207,8 @@ func set_weather(idx: int) -> void:
 	var lamps_active := is_night or is_sunset or is_rain
 	for ol in street_lamp_lights:
 		ol.visible = lamps_active
+		ol.distance_fade_begin = 30. if is_night else 43.
+		ol.distance_fade_length = 18. if is_night else 24.
 		ol.light_energy = 7.8 if is_night else (2.4 if is_sunset else 7.4)
 	if lamp_bulb_mat:
 		lamp_bulb_mat.emission_energy_multiplier = 6.5 if is_night else (4.9 if is_rain else (2.2 if lamps_active else 0.2))
