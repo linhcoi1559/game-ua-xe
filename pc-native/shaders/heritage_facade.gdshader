@@ -6,6 +6,13 @@ uniform sampler2D plaster_diff : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D plaster_nor_gl : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D plaster_rough : filter_linear_mipmap;
 uniform float night_glow;
+uniform sampler2D rooms : filter_linear_mipmap, repeat_disable;
+uniform sampler2D curtains : filter_linear_mipmap, repeat_disable;
+// Room atlas projection adapted from web-edition/src/graphics/fenestra-interior.js
+// (three-fenestra, MIT, see assets/avenue/FENESTRA-LICENSE.txt).
+vec2 room_uv(vec2 xy,float index){
+	return (vec2(mod(index,4.),floor(index*.25))+clamp(vec2(xy.x,1.-xy.y),vec2(.022),vec2(.978)))*.25;
+}
 varying vec2 meters;
 varying vec3 facade_axis;
 instance uniform float paint_seed;
@@ -33,7 +40,8 @@ void fragment(){
 	ROUGHNESS=.84;
 	float day=1.-smoothstep(.025,.21,night_glow);
 	if(!FRONT_FACING) NORMAL=-NORMAL;
-	float closeup=1.-smoothstep(35.,83.,length(VERTEX));
+	float after_dark=smoothstep(.62,1.,night_glow);
+	float closeup=1.-smoothstep(35.-13.*after_dark,83.-31.*after_dark,length(VERTEX));
 	// Retain silhouette and broad shading beyond the range of fine plaster detail.
 	if(tile<3. && closeup>0.){
 
@@ -117,8 +125,26 @@ void fragment(){
 		ROUGHNESS=.22;
 		METALLIC=.32;
 		EMISSION=(1.-grille)*mix(vec3(1.,.55,.23),vec3(.81,.84,.76),step(.81,seed))*night_glow*step(.34,seed)*(.14+.36*seed+.85*lamp+1.44*pendant)*(.5+.5*jamb)*(1.-blind)*(1.-.72*furniture)*(1.-drape)*(.98-.54*side)*smoothstep(.0,.16,pane.y);
+		// Recessed frame and a pool of indirect light under the lintel.
+		vec3 warmth=mix(vec3(1.,.48,.19),vec3(.59,.74,1.),step(.78,seed));
+		float spill=smoothstep(.41,.68,pane.y)*(1.-smoothstep(.78,.97,pane.y));
+		EMISSION=EMISSION*(1.-.84*frame)+warmth*after_dark*spill*jamb*(.038+.14*seed)*(1.-frame);
+		float interior=(1.-smoothstep(27.,52.,length(VERTEX)))*(1.-frame)*(1.-grille)*jamb;
+		if(interior>.01 && VIEWPORT_SIZE.y>160.){
+			vec2 origin_xy=clamp(pane,vec2(.01),vec2(.99))-.5;
+			vec2 slope=-vec2(dot(sight,across),sight.y)/max(.11,abs(dot(sight,facing)));
+			vec2 span=(.5-sign(slope)*origin_xy)/max(abs(slope),vec2(.001));
+			float depth=min(1.35,min(span.x,span.y));
+			vec2 room_pos=.5+(origin_xy+depth*slope)/(1.+.582*depth);
+			float mip=clamp(log2(max(length(VERTEX)*.094,1.)),0.,3.);
+			vec3 decor=textureLod(rooms,room_uv(room_pos,floor(seed*16.)),mip).rgb;
+			vec4 fabric=textureLod(curtains,room_uv(pane+slope*.045,floor(fract(seed*7.13)*16.)),mip);
+			vec3 room_light=mix(decor, fabric.rgb*(.48+.34*decor),fabric.a*.86);
+			ALBEDO=mix(ALBEDO,room_light*.38,interior*.59);
+			EMISSION=mix(EMISSION,room_light*warmth*(.07+night_glow*(.11+1.28*step(.34,seed))),interior*.84);
+		}
 		float clear=(1.-grille)*(1.-frame)*jamb*(1.-.63*veil);
-		EMISSION+=city_glass(VIEWPORT_SIZE.y,CAMERA_POSITION_WORLD,pos,facing,sight,seed)*clear*.76;
+		if(clear>.025) EMISSION+=city_glass(VIEWPORT_SIZE.y,CAMERA_POSITION_WORLD,pos,facing,sight,seed)*clear*.76;
 		ALBEDO*=1.-.52*clear;
 	}
 }

@@ -1,10 +1,10 @@
-# Vòng Phố — Hà Nội · PC Native v1.0.16 và Web Edition
+# Vòng Phố — Hà Nội · PC Native v1.0.17 và Web Edition
 
 Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên bản độc lập** để bạn tự chọn bản phù hợp để tải về chơi ngay hoặc phát triển tiếp:
 
 | Phiên bản | Công nghệ | Điểm mạnh | Cách tải & chơi ngay |
 | --- | --- | --- | --- |
-| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | **Avenue Driver** với buồng lái 3D, ba gương chiếu hậu, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.16.exe` tại **[PC v1.0.16](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.16)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
+| **1. Bản PC Native** *(Khuyên dùng)* | **Godot 4.4.1 · Vulkan/DX12 · Jolt 120 Hz** | **Avenue Driver** với buồng lái 3D, ba gương chiếu hậu, **lái tự do 4 bánh toàn phố**, 399 phố Hoàn Kiếm + **Hồ Tây (Chùa Trấn Quốc)** + **Cầu Long Biên (Sông Hồng)**, **24 xe AI giao thông**, **Đua AI 4 xe**, mưa SSR, khói lốp & vệt phanh | Tải `VongPhoHaNoi-PC-Native-v1.0.17.exe` tại **[PC v1.0.17](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.17)** hoặc giải nén repo → chạy **`CHOI-BAN-PC-NATIVE.bat`** |
 | **2. Bản Web / Desktop** | **Three.js · Vite · Electron** | Chơi được trên trình duyệt (hoặc app Desktop offline), có **Garage mua/độ xe bằng VNĐ**, **Biển số 3D tùy chỉnh**, **Ghost Replay**, **6 Nhiệm vụ Hà Nội**, Vòng Hồ Gươm & Hồ Tây | Tải `VongPhoHaNoi-Web-Desktop-v1.0.1.exe` hoặc `VongPhoHaNoi-Web-Static-v1.0.1.zip` tại **[Web v1.0.1](https://github.com/linhcoi1559/game-ua-xe/releases/tag/v1.0.1)**, hoặc giải nén repo → chạy **`CHOI-BAN-WEB.bat`** |
 
 ---
@@ -13,7 +13,7 @@ Dự án đua xe đường phố Hà Nội được **tách rõ làm 2 phiên b�
 
 ### Tùy chọn A — Chọn đúng bản cần tải ở mục Releases *(Nhanh nhất)*
 Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/linhcoi1559/game-ua-xe/releases)** và tải file bạn muốn:
-1. **`VongPhoHaNoi-PC-Native-v1.0.16.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
+1. **`VongPhoHaNoi-PC-Native-v1.0.17.exe`** — Bản **PC Native 1 file duy nhất** (Windows 64-bit, mở là chơi).
 2. **`VongPhoHaNoi-Web-Desktop-v1.0.1.exe`** — Bản **Web đóng gói Desktop Portable** (Windows 64-bit, mở là chơi, tự lưu save ra `%APPDATA%\VongPho-HaNoi\`).
 3. **`VongPhoHaNoi-Web-Static-v1.0.1.zip`** — Bản **Web tĩnh (`dist/`)** để đẩy thẳng lên Cloudflare Pages / Vercel / Netlify chơi trên web.
 
@@ -25,7 +25,11 @@ Vào **[https://github.com/linhcoi1559/game-ua-xe/releases](https://github.com/l
 
 ---
 
-## Avenue Driver · PC Native v1.0.16
+## Avenue Driver · PC Native v1.0.17
+
+**Phố lên đèn** · PC Native dùng bộ vẽ biển hiệu và tủ trưng bày từ bản web. Các cửa sổ gần dùng ảnh phòng và rèm từ three-fenestra, thay đổi theo góc nhìn. Đèn tường, đèn lan can và ánh đèn xe phản chiếu trên kính giúp phân biệt các lớp cảnh ban đêm. Hình xe và nhà phản chiếu vẫn được giản lược.
+
+Chạy `node tools/export-shop-signs.mjs` khi cần tạo lại bộ ảnh cửa hàng. Xem phần đầu tệp để cài thư viện vẽ. Tài nguyên phòng và rèm đi kèm [giấy phép MIT](pc-native/assets/avenue/FENESTRA-LICENSE.txt).
 
 **Đèn bên hiên** · Kính ở gần phản chiếu cột và chụp đèn theo tọa độ trên phố. Các ô kính có hạt nước khi mưa. Một số nhà có cửa chớp, bồn cây dưới cửa sổ, gạch hoa và mái hiên viền chỉ. Vỉa hè có rãnh thoát nước và lan can ven hồ có chân đá. Hình phản chiếu dùng hình khối giản lược để hạn chế chi phí dựng hình.
 
@@ -126,7 +130,7 @@ Từ thư mục gốc, dùng Godot 4.4.1 có Windows export templates và chạy
 godot --headless --path pc-native --import
 godot --headless --path pc-native --export-release "Windows Desktop Split" "play/VongPhoHaNoi.exe"
 New-Item -ItemType Directory -Force release-native
-godot --headless --path pc-native --export-release "Windows Desktop" "../release-native/VongPhoHaNoi-PC-Native-v1.0.16.exe"
+godot --headless --path pc-native --export-release "Windows Desktop" "../release-native/VongPhoHaNoi-PC-Native-v1.0.17.exe"
 ./tools/test-driver.ps1
 ./tools/test-driver.ps1 -RainOnly
 ./tools/test-driver.ps1 -NightOnly

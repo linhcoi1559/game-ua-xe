@@ -31,7 +31,10 @@ void fragment(){
 	c=(c-.34)*mix(1.085,1.04,night)+.348;
 	c+=vec3(.004,.008,.016)*(1.-smoothstep(.06,.45,y));
 	c+=vec3(.008,.004,-.004)*smoothstep(.38,.78,y)*(1.-smoothstep(.78,.98,y))*dusk;
-	c=mix(vec3(luma(c)),c,1.10+.05*dusk-.08*wet);
+	// Keep blue-hour shadows legible and warm highlights below clipping.
+	c+=vec3(.012,.018,.024)*night*(1.-smoothstep(.02,.34,y));
+	c+=vec3(.022,.009,-.012)*smoothstep(.32,.78,y);
+	c=mix(vec3(luma(c)),c,1.028+.05*dusk-.08*wet-.064*night);
 	c*=1.028-(.39+speed_fx*.16)*vig;
 	float broad=luma(c);
 	float excess=max(0.,broad-.75);

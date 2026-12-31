@@ -96,7 +96,7 @@ void fragment(){
 	}
 
 	// Small local footprints on asphalt, independent of SSR visibility.
-	if(dist<78.){
+	if(dist<78. && VIEWPORT_SIZE.y>160.){
 		vec3 reflected=vec3(0.);
 		for(int i=0;i<6;i++){
 			if(power[i]<=.001) continue;
@@ -114,7 +114,7 @@ void fragment(){
 
 	// Intersect the reflected view ray with the window and lantern heights.
 	// Several heights stretch the light in the viewing direction on wet stone.
-	if(night>.01 && dist<63.){
+	if(night>.01 && dist<63. && VIEWPORT_SIZE.y>160.){
 		vec2 ray=world_uv-CAMERA_POSITION_WORLD.xz;
 		float height=max(.85,CAMERA_POSITION_WORLD.y-(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y);
 		vec2 slope=ray/height;
@@ -126,14 +126,18 @@ void fragment(){
 		// angles. The mip level follows the spacing of adjacent samples.
 		float lod=clamp(log2(max(length(slope)*.768,1.)),0.,3.);
 		vec3 light=vec3(0.);
-		for(int i=0;i<5;i++){
-			// Five midpoint samples over the same span, with wider mip footprints.
-			float h=.686+float(i)*.832+ripple;
+		// Three filtered taps cover the same span at night. Retain five in rain.
+		int taps=rain>.5 ? 5 : 3;
+		float stride=4.16/float(taps);
+		if(taps==3) lod+=.48;
+		for(int i=0;i<taps;i++){
+			float h=.27+(float(i)+.5)*stride+ripple;
 			vec4 emission=textureLod(city_lights,origin+path*h,lod);
 			float band=1.-smoothstep(2.6,4.1,h);
 			light+=emission.rgb*band*.336;
 			light+=vec3(1.,.59,.28)*emission.a*.128;
 		}
+		light*=5./float(taps);
 		vec4 upper=textureLod(city_lights,origin+path*(5.12+ripple),lod+.5);
 		vec4 pole=textureLod(city_lights,origin+path*(6.55+ripple*1.4),lod+.28);
 		light+=vec3(1.,.57,.23)*(pole.a*1.2+upper.a*.76);

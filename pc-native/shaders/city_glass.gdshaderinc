@@ -65,6 +65,12 @@ void glass_car(vec3 p,vec3 ray,int i,inout float nearest,inout vec3 color){
 	float shoulder=1.-smoothstep(.0,.055,abs(a.y-.53+.077*cos(2.57*a.z)));
 	color+=vec3(.086,.113,.128)*shoulder*(1.-.76*night);
 	color*=.75+.25*smoothstep(.08,.47,a.y);
+	// Pick up the nearest shop and street light on the painted shoulder.
+	if(night>.01){
+		vec4 local_light=textureLod(glass_lights,.5+(p.xz+hit*ray.xz)/2048.,1.95);
+		vec3 tint=local_light.rgb+local_light.a*vec3(1.,.61,.26);
+		color+=(glint+.55*shoulder)*(.32+1.8*tint)*night;
+	}
 	if(hit==cab.x && a.y<1.15 && abs(a.z+.27)>.052){
 		color=mix(vec3(.009,.027,.046),vec3(.071,.149,.22),smoothstep(.8,1.22,a.y))*(1.-.79*night);
 		float trim=smoothstep(.143,.176,abs(a.y-.964));
@@ -80,6 +86,11 @@ void glass_car(vec3 p,vec3 ray,int i,inout float nearest,inout vec3 color){
 		color=a.z>0.?vec3(.95,.97,1.)*(.54+3.*glass_signal[i].y):vec3(1.,.012,.003)*(.56+1.3*glass_signal[i].y+3.*glass_signal[i].z);
 	}else if(abs(a.x)>.95){
 		color*=.19+.81*smoothstep(.145,.255,a.y);
+		if(abs(a.z)>1.88 && a.y>.48 && a.y<.63){
+			float wrap=smoothstep(1.88,2.11,abs(a.z));
+			vec3 end_lamp=a.z>0.?vec3(.78,.87,1.)*glass_signal[i].y:vec3(1.,.018,.004)*(.58*glass_signal[i].y+1.9*glass_signal[i].z);
+			color+=end_lamp*wrap*(.29+.99*smoothstep(.52,.59,a.y));
+		}
 		if(abs(a.z+.79)<.016 || abs(a.z-.83)<.015) color*=.43;
 		if(abs(a.z+.56)<.11 && abs(a.y-.589)<.022) color=vec3(.054);
 		vec2 hub=vec2(abs(a.z)-1.39,a.y-.282);
@@ -166,7 +177,8 @@ vec3 city_glass(float view_height, vec3 camera_origin, vec3 p, vec3 n, vec3 eye,
 	}
 	// Probe actual footprints, then refine the first occupied interval.
 	// Keep distant glass on the sky pass, including the rear-view camera.
-	float fade=1.-smoothstep(55.,94.,distance_to_eye);
+	// Distant night panes retain sky and interior light without a city trace.
+	float fade=1.-smoothstep(55.-21.*glass_weather.z,94.-36.*glass_weather.z,distance_to_eye);
 	if(fade>0. && p.y<68.){
 		float last=.65;
 		float previous_tree=-1.;
@@ -223,7 +235,9 @@ vec3 city_glass(float view_height, vec3 camera_origin, vec3 p, vec3 n, vec3 eye,
 				wall*=.65+.35*smoothstep(.0,.23,fract(grid.y))+.14*cornice;
 				wall=mix(wall,sky*(.085+.16*fract(grid.y))*frame,window*.8);
 				window*=frame;
-				scene=mix(wall,wall*.096+vec3(.82,.39,.119)*window*lit,glass_weather.z);
+				vec3 room_tint=mix(vec3(.93,.45,.152),vec3(.51,.69,.81),step(.72,fract(dot(floor(grid),vec2(.23,.47)))));
+				float curtains=1.-.54*smoothstep(.12,.24,edge.x);
+				scene=mix(wall,wall*.096+room_tint*window*lit*curtains,glass_weather.z);
 				// Reuse the shop light atlas at the reflected facade intersection.
 				if(hit.y<3.55 && travel<47.){
 					vec3 shop=textureLod(glass_lights,hit.xz/2048.+.5,.85).rgb;
@@ -231,7 +245,9 @@ vec3 city_glass(float view_height, vec3 camera_origin, vec3 p, vec3 n, vec3 eye,
 					float display=step(.58,hit.y)*step(hit.y,2.61)*bars;
 					float sign=step(2.88,hit.y)*step(hit.y,3.36)*step(.29,fract(grid.x*9.));
 					scene=mix(scene,sky*.118,display*.53);
-					scene+=shop*(display*.86+sign*2.4)*(.39+glass_weather.z);
+					float counter=smoothstep(.04,.12,abs(hit.y-1.04));
+					float canopy=smoothstep(.0,.18,abs(hit.y-2.43));
+					scene+=shop*(display*counter*canopy+sign*2.4)*(.39+glass_weather.z);
 				}
 				break;
 			}

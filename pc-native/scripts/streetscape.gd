@@ -73,7 +73,7 @@ var shrubs: Array[Transform3D] = []
 var candidates := []
 var occupied := []
 var parent: Node3D
-const SHOPS = ["CÀ PHÊ HỒ", "TIỆM BÁNH", "LỤA HÀ NỘI", "NHÀ SÁCH", "TRÀ SEN", "PHỞ HÀ NỘI"]
+var shop_signs := {}
 const PAINT = ["163a36","672e22","263745","402819","333d2b","57252c"]
 
 func cell(p: Vector2) -> Vector2i:
@@ -327,6 +327,15 @@ func facade_trim(w: float, h: float, seed_id: int, finish: int):
 				for band in [-.21,.21]:
 					box(side*.157,lift*band,.04,.32,.046,.024,stone)
 				frame = pivot
+		if module==3 and floor_id<2:
+			# Deep wooden eyebrow above paired windows, with a copper drip edge.
+			for side in [-1,1]:
+				var cx:float = side*w*.235
+				var y := base+lift*.84
+				box(cx,y,.548,w*.426,.084,.78,metal,.21)
+				box(cx,y-.09,.94,w*.438,.065,.063,"b58751")
+				for bracket in [-1,1]:
+					box(cx+bracket*w*.154,y-.201,.64,.066,.071,.57,metal,-.58)
 		if module<2 and floor_id<2:
 			var count := 2+module
 			for bay in count:
@@ -636,6 +645,15 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 				box(side*(w*.5-.17),.31,.35,.33,.61,.47,"897967")
 				box(side*(w*.5-.17),2.69,.35,.35,.19,.51,bronze)
 			box(0,3.59,.19,w,.11,.44,"ead7ad")
+			# Recessed bronze wall sconces. The ribbed glass shares the facade
+			# batch and uses emissive shading instead of an OmniLight per bay.
+			if gap>1.08 and w>4.2 and variant in [1,4,5]:
+				for side in [-1,1]:
+					var sx:float = side*(w*.5-.17)
+					box(sx,1.88,.542,.186,.61,.061,"453225")
+					box(sx,1.88,.615,.124,.405,.109,Color(1.,.765,.48,.892))
+					for rim in [-1,1]:
+						box(sx,1.88+rim*.216,.616,.176,.065,.159,"916337")
 			# Recessed sign lighting and projecting, double-sided lanterns.
 			var light_color:=Color.html(DISPLAY_LIGHTS[variant])
 			light_color.a=.84
@@ -665,21 +683,14 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 					var cloth: String = "f1d9ac" if stripe%2 else ("973c2b" if variant==1 else paint)
 					box((stripe-4)*w/9,2.66,.72,w/9,.075,1.23,cloth,.28)
 					box((stripe-4)*w/9,2.41,1.30,w/9,.18,.06,cloth)
-			var label := Label3D.new()
-			var names := ["MỘC • COFFEE","BÁNH MÌ 36","GẤM PHỐ","SÁCH CŨ","SEN TÂY HỒ","BÚN CHẢ"]
-			var local_names := ["HỒNG VÂN","BẾP NHỎ","TƠ TẰM","THƯ QUÁN","HƯƠNG SEN","BÚN THANG"]
-			var trades := ["CÀ PHÊ NÂU","LÒ BÁNH","TIỆM MAY","SÁCH XƯA","TRÀ MỘC","BÚN RIÊU"]
-			label.text = [SHOPS,names,local_names,trades][(seed_id>>14)%4][variant]
-			label.font_size = 78
-			label.pixel_size = minf(.0056,w/750)
-			label.modulate = Color("ffe6b0")
-			label.outline_size = 2
-			label.transform = frame.translated_local(Vector3(0,3.15,.358))
-			label.layers = 4 # Main view only. Shop lettering is subpixel in the mirror.
-			label.visibility_range_end = 48
-			label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			label.double_sided = false
-			parent.add_child(label)
+			# One quad per shop. Column selects the trade and row selects the name.
+			var key := cell(p)
+			if not shop_signs.has(key): shop_signs[key]=[]
+			var sign := frame.translated_local(Vector3(0,3.116,.524))
+			box(0,3.116,.399,minf(w-.59,3.10),.535,.24,"48331e")
+			sign = sign.scaled_local(Vector3(minf(w-.64,3.05),.50,1.))
+			var tint := Color(variant/5.,((seed_id>>14)%4)/3.,0.).linear_to_srgb()
+			shop_signs[key].append([sign,tint])
 			if web_front: continue
 			for level in range(1,mini(5,int(height/3.4))):
 				var y := 3.4*level+.38
@@ -744,6 +755,12 @@ func promenade(a:Vector2,b:Vector2,landing:Vector2):
 		box(-span*.5,.536,0,.316,.047,.315,"c2b397")
 		# Occasional railing baskets, anchored to both horizontal rails.
 		var basket := absi(hash(Vector2i((mid*10.).round())))
+		if span>1.65 and i%3==0:
+			var px := -span*.5
+			box(px,1.226,0,.22,.078,.22,"263a36")
+			box(px,1.376,0,.157,.232,.157,Color(1.,.806,.57,.892))
+			box(px,1.519,0,.248,.067,.248,"273d37")
+			box(px,1.579,0,.157,.058,.157,"977041")
 		if span>1.65 and basket%5!=0:
 			for side in [-1,1]:
 				var tip := Vector2(.235*side,.746)
@@ -889,6 +906,10 @@ func dress(trees: Array[Vector3]):
 				vine(-.62,.921,-.462,kind+int(p.y))
 			box(0,.58,0,2.13,.1,.83,"cfb896")
 			box(0,.14,0,2.14,.11,.85,"57483d")
+			if kind in [0,3,6]:
+				for side in [-1,1]:
+					box(side*.89,.395,-.43,.093,.172,.062,"36403b")
+					box(side*.89,.411,-.465,.059,.076,.015,Color(1.,.735,.44,.84))
 			box(0,.493,0,2.07,.052,.805,"b99c76")
 			if kind in [0,3,6]:
 				# Fan of tall foliage behind the low border.
@@ -949,10 +970,18 @@ func finish():
 	var mesh := BoxMesh.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/street_finish.gdshader")
+	mat.set_shader_parameter("displays",preload("res://assets/avenue/shop-windows.png"))
 	mat.set_shader_parameter("stone",load("res://assets/pbr/concrete_pavement_02_diff.jpg"))
 	mat.set_shader_parameter("grain",load("res://assets/pbr/plastered_wall_02_diff.jpg"))
 	parent.building_shader_mats.append(mat)
 	mesh.material = mat
+	var sign_mat := ShaderMaterial.new()
+	sign_mat.shader = preload("res://shaders/shop_sign.gdshader")
+	sign_mat.set_shader_parameter("signs",preload("res://assets/avenue/shop-signs.png"))
+	parent.building_shader_mats.append(sign_mat)
+	var sign_mesh := QuadMesh.new()
+	sign_mesh.material = sign_mat
+	build_batches(shop_signs,sign_mesh,68.)
 	var fittings := BoxMesh.new()
 	var solid := StandardMaterial3D.new()
 	solid.vertex_color_use_as_albedo = true
@@ -964,7 +993,7 @@ func finish():
 	frontages.clear()
 	roads.clear()
 
-func build_batches(groups:Dictionary,mesh:BoxMesh,distance:float) -> int:
+func build_batches(groups:Dictionary,mesh:Mesh,distance:float) -> int:
 	var total := 0
 	var distant := is_same(groups,blocks)
 	for items in groups.values():

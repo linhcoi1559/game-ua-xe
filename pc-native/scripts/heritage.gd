@@ -7,6 +7,8 @@ var foliage := ShaderMaterial.new()
 func _init():
 	facade.shader = preload("res://shaders/heritage_facade.gdshader")
 	facade.set_shader_parameter("atlas",load("res://assets/avenue/facade-materials.webp"))
+	facade.set_shader_parameter("rooms",preload("res://assets/avenue/rooms.webp"))
+	facade.set_shader_parameter("curtains",preload("res://assets/avenue/overlay.webp"))
 	for channel in ["diff","nor_gl","rough"]:
 		facade.set_shader_parameter("plaster_"+channel,load("res://assets/pbr/plastered_wall_02_"+channel+".jpg"))
 	foliage.shader = preload("res://shaders/heritage_tree.gdshader")

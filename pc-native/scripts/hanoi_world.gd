@@ -1228,12 +1228,12 @@ func set_weather(idx: int) -> void:
 	sun_light.light_energy = peak*(1.92 if is_night else (.58 if is_rain else 1.45))
 	env.ambient_light_color = Color(preset.bounce[0],preset.bounce[1],preset.bounce[2]).linear_to_srgb()
 	env.ambient_light_sky_contribution = .73 if daytime else .58
-	env.ambient_light_energy = 1.12 if is_night else (.65 if is_rain else .87)
+	env.ambient_light_energy = 1.33 if is_night else (.65 if is_rain else .87)
 	env.fog_light_color = Color(.24,.31,.44) if is_night else (Color(.38,.48,.57) if is_rain else Color(mist.x,mist.y,mist.z))
-	env.fog_density = .0034 if is_night else .0008+.0044*float(preset.rainCloud)
+	env.fog_density = .0042 if is_night else .0008+.0044*float(preset.rainCloud)
 	env.fog_sun_scatter = .0 if is_night or is_rain else .16
 	env.tonemap_exposure = 1.04 if is_night else (.87 if is_sunset else .81)
-	env.glow_intensity = 1.08 if is_night else (.68 if is_rain else .41)
+	env.glow_intensity = .91 if is_night else (.68 if is_rain else .41)
 	# Keep SSR for nearby glazing. Distant poles retain their glow and
 	# asphalt reflections beyond the range of per-pixel point lights.
 	var fast_night := is_night and reflections==1

@@ -1,5 +1,7 @@
 shader_type spatial;
 #include "res://shaders/city_glass.gdshaderinc"
+uniform sampler2D displays : source_color,filter_linear_mipmap,repeat_disable;
+varying vec2 pane_uv;
 uniform sampler2D stone : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic;
 uniform float night_glow = .12;
@@ -18,6 +20,7 @@ void vertex(){
 	shop_seed=fract(dot(MODEL_MATRIX[3].xz,vec2(.1283,.2791)));
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	axis=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+	pane_uv=VERTEX.xy+.5;
 	local_view=vec3(0.);
 	if(COLOR.a<.68) local_view=transpose(mat3(normalize(MODEL_MATRIX[0].xyz),normalize(MODEL_MATRIX[1].xyz),normalize(MODEL_MATRIX[2].xyz)))*(CAMERA_POSITION_WORLD-world);
 }
@@ -94,6 +97,13 @@ void fragment(){
 		if(COLOR.a>.78 && COLOR.a<.91){
 			float edge=smoothstep(.0,.12,min(UV.x,1.-UV.x));
 			EMISSION=COLOR.rgb*night_glow*(1.35+1.33*edge);
+			if(COLOR.a>.88){
+				float rib=abs(fract(UV.x*4.)-.5);
+				float iron=smoothstep(.40,.48,rib)*(1.-smoothstep(.1,.48,fwidth(UV.x)*4.));
+				float light=1.-smoothstep(.17,.55,abs(UV.y-.5));
+				EMISSION*=(.65+.84*light)*(1.-.91*iron);
+				ALBEDO*=1.-.78*iron;
+			}
 			ROUGHNESS=.29;
 		}
 	}else if(COLOR.a>.768){
@@ -110,7 +120,8 @@ void fragment(){
 		float curtain=smoothstep(.56,.87,UV.x)*(.67+.26*cos(UV.x*33.));
 		float reveal=smoothstep(.0,.035,min(UV.x,1.-UV.x));
 		ALBEDO=mix(vec3(.012,.018,.021),COLOR.rgb*(1.43-UV.y),reveal);
-		EMISSION=vec3(.96,.56,.26)*night_glow*reveal*(.13+.21*curtain);
+		float falloff=smoothstep(.0,.22,1.-UV.y);
+		EMISSION=vec3(.96,.56,.26)*night_glow*reveal*(.049+.22*curtain)*falloff;
 		EMISSION+=city_glass(VIEWPORT_SIZE.y,CAMERA_POSITION_WORLD,world,normalize(axis),mat3(INV_VIEW_MATRIX)*VIEW,shop_seed)*reveal*.94;
 		ROUGHNESS=.19;
 		METALLIC=.34;
@@ -132,8 +143,8 @@ void fragment(){
 		ROUGHNESS=.85;
 	}else{
 		// Ray-box intersection for a recessed room behind each shop window.
-		vec3 origin=vec3(UV.x,1.-UV.y,0.);
-		vec3 ray=vec3(-local_view.xy,max(.02,abs(local_view.z))*.82);
+		vec3 origin=vec3(pane_uv,0.);
+		vec3 ray=vec3(-local_view.xy,max(.02,abs(local_view.z))*1.72);
 		vec3 t=(step(vec3(0.),ray)-origin)/(ray+vec3(.00001));
 		float depth=min(t.z,min(t.x,t.y));
 		vec3 hit=clamp(origin+ray*depth,0.,1.);
@@ -168,12 +179,25 @@ void fragment(){
 		}
 		back*=shade;
 		if(t.y<=depth+.00001) back=vec3(hit.y>.5?.18+.42*step(.83,fract(hit.z*3.)):.058);
-		float reveal=smoothstep(0.,.085,min(UV.x,1.-UV.x))*smoothstep(.0,.18,UV.y);
+		float reveal=smoothstep(0.,.048,min(pane_uv.x,1.-pane_uv.x))*smoothstep(.0,.115,1.-pane_uv.y);
 		float angle=1.-abs(dot(NORMAL,VIEW));
-		vec3 sky=vec3(.085,.148,.19)*(.4+.6*angle)*(1.-UV.y);
+		vec3 sky=vec3(.085,.148,.19)*(.4+.6*angle)*pane_uv.y;
 		ALBEDO=sky+back*.33*reveal;
 		float lit=world.y>3.6 ? .42+.33*sin(floor(world.x*.23)+floor(world.y/3.4)*6.8+floor(world.z*.23)) : 1.;
 		EMISSION=(back*(.31+lamp)+tone*(.046+1.14*lamp+1.65*pendant))*(.28+night_glow)*(.64+.45*bay)*lit*reveal;
+		// Leave dark viewing bands below the pendant lamps.
+		EMISSION*=1.-.39*night_glow*smoothstep(.27,.74,1.-pane_uv.y);
+		if(world.y<3.4 && length(VERTEX)<45. && VIEWPORT_SIZE.y>160.){
+			// The display sits behind the glass. Keep its edges attached to
+			// the frame as the camera moves across the storefront.
+			vec2 display_uv=mix(pane_uv,hit.xy,.34);
+			display_uv=clamp(display_uv,vec2(.012),vec2(.988));
+			vec3 shop=textureLod(displays,vec2((style+display_uv.x)/6.,1.-display_uv.y),
+				clamp(log2(max(1.,length(VERTEX)*.165)),0.,3.)).rgb;
+			float near_pane=1.-smoothstep(28.,45.,length(VERTEX));
+			ALBEDO=mix(ALBEDO,shop*.58,near_pane*reveal*.61);
+			EMISSION=mix(EMISSION,(shop*(.69+1.65*night_glow)+tone*pendant*.47)*reveal,near_pane*.86);
+		}
 		vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
 		EMISSION+=city_glass(VIEWPORT_SIZE.y,CAMERA_POSITION_WORLD,world,normalize(axis),eye,bay)*reveal*.86;
 		ROUGHNESS=.2;
