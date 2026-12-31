@@ -82,7 +82,7 @@ void fragment(){
 		float reveal=smoothstep(.0,.035,min(UV.x,1.-UV.x));
 		ALBEDO=mix(vec3(.012,.018,.021),COLOR.rgb*(1.43-UV.y),reveal);
 		EMISSION=vec3(.96,.56,.26)*night_glow*reveal*(.13+.21*curtain);
-		EMISSION+=city_glass(CAMERA_POSITION_WORLD,world,normalize(axis),mat3(INV_VIEW_MATRIX)*VIEW,shop_seed)*reveal*.94;
+		EMISSION+=city_glass(VIEWPORT_SIZE.y,CAMERA_POSITION_WORLD,world,normalize(axis),mat3(INV_VIEW_MATRIX)*VIEW,shop_seed)*reveal*.94;
 		ROUGHNESS=.19;
 		METALLIC=.34;
 	}else if(COLOR.a>.724){
@@ -146,7 +146,7 @@ void fragment(){
 		float lit=world.y>3.6 ? .42+.33*sin(floor(world.x*.23)+floor(world.y/3.4)*6.8+floor(world.z*.23)) : 1.;
 		EMISSION=(back*(.31+lamp)+tone*(.046+1.14*lamp+1.65*pendant))*(.28+night_glow)*(.64+.45*bay)*lit*reveal;
 		vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
-		EMISSION+=city_glass(CAMERA_POSITION_WORLD,world,normalize(axis),eye,bay)*reveal*.86;
+		EMISSION+=city_glass(VIEWPORT_SIZE.y,CAMERA_POSITION_WORLD,world,normalize(axis),eye,bay)*reveal*.86;
 		ROUGHNESS=.2;
 		METALLIC=.32;
 	}

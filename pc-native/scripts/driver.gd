@@ -148,7 +148,11 @@ func update(car:FreeRoamCar,weather:int,active:bool,delta:float):
 	mat.set_shader_parameter("weather",weather)
 	var dir:=-car.global_basis.z
 	mat.set_shader_parameter("nav",Vector4(car.position.x,car.position.z,dir.x,dir.z))
-	elapsed+=delta
+	# A long frame must not trigger another mirror pass during recovery.
+	# Keep the last texture until the main view has caught up.
+	elapsed+=minf(delta,.05)
+	if delta>.025 and elapsed<.08 and not refresh:
+		return
 	if refresh or elapsed>=.049:
 		lens.global_transform=global_transform*Transform3D(Basis.from_euler(Vector3(-.066,PI,0)),Vector3(0,1.117,2.067))
 		rear.render_target_update_mode=SubViewport.UPDATE_ONCE

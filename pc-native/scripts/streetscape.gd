@@ -632,6 +632,7 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			label.modulate = Color("ffe6b0")
 			label.outline_size = 2
 			label.transform = frame.translated_local(Vector3(0,3.15,.358))
+			label.layers = 4 # Main view only. Shop lettering is subpixel in the mirror.
 			label.visibility_range_end = 48
 			label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			label.double_sided = false
@@ -734,6 +735,23 @@ func lantern(p:Vector3):
 		box(0,y,0,r,.12,r,"263c39")
 	box(0,.44,0,.32,.66,.32,"203432")
 	box(0,.85,0,.292,.051,.292,"b49661")
+	# Twin hanging planters mounted above pedestrian head height.
+	var seed_id := absi(hash(Vector2i(p.x,p.z)))
+	if seed_id%3!=0 and clearance(Vector2(p.x,p.z))>1.05:
+		box(0,3.86,0,1.42,.066,.078,"213730")
+		for side in [-1,1]:
+			var x:float = side*.58
+			profile(Vector2(0,3.42),Vector2(x,3.86),0,.047,"35483a")
+			for chain in [-1,1]:
+				box(x+chain*.165,3.57,0,.018,.56,.018,"927044")
+			box(x,3.17,0,.404,.21,.383,"854535")
+			box(x,3.27,0,.478,.057,.435,"c98759")
+			box(x,3.045,0,.33,.047,.305,"52382c")
+			for j in 5:
+				var turn := Basis(Vector3.UP,j*2.4+seed_id%23)
+				var crown := turn*Basis.from_scale(Vector3(.182,.153,.173))
+				shrubs.append(frame*Transform3D(crown,Vector3(x+.16*cos(j*2.4),3.38,.13*sin(j*2.4))))
+			vine(x,3.39,side*.227,seed_id+side)
 	box(0,7.,0,.68,.074,.68,"243432")
 	box(0,7.08,0,.49,.11,.49,"374d46")
 	box(0,7.19,0,.27,.13,.27,"273f39")
@@ -833,7 +851,9 @@ func dress(trees: Array[Vector3]):
 					var crown := fan*Basis.from_scale(Vector3(.231,.448,.24))
 					shrubs.append(frame*Transform3D(crown,Vector3(-tilt*.49,1.13-.34*absf(tilt),-.1)))
 			for i in 9:
-				var h := .23+.17*sin(i*7+p.x)+.09*cos(p.y*1.5)
+				var h := .27+.13*sin(i*7+p.x)+.085*cos(p.y*1.5)
+				if i in [1,4,7] and kind%2:
+					h+=.22
 				var rot := Basis(Vector3.UP,i*2.4)
 				var scale := Basis.from_scale(Vector3(.247,.182+h*.31,.247))
 				shrubs.append(frame*Transform3D(rot*scale,Vector3((i-4)*.21,.695+h*.48,.15*sin(i*3.7))))
@@ -862,11 +882,14 @@ func plant_shrubs(mesh: QuadMesh):
 		mm.instance_count = group.size()
 		for i in group.size():
 			mm.set_instance_transform(i,group[i])
-			var leaf:Color = palette[i%palette.size()]
-			leaf.a = .5 if i%3==0 else 1.
+			var pos:Vector3 = group[i].origin
+			var patch := absi(hash(Vector2i(floori(pos.x*.5),floori(pos.z*.5))))
+			var leaf:Color = palette[(patch+i%2)%palette.size()]
+			leaf.a = (.31 if patch%2==0 else .56) if i%3==0 or (pos.y>3. and pos.y<3.42) else 1.
 			mm.set_instance_color(i,leaf)
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
+		node.layers = 4
 		node.visibility_range_end = 108.
 		node.visibility_range_end_margin = 8.
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -910,6 +933,7 @@ func build_batches(groups:Dictionary,mesh:BoxMesh,distance:float) -> int:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not distant: node.layers = 4
 		node.visibility_range_end = distance
 		node.visibility_range_end_margin = 6.
 		parent.add_child(node)

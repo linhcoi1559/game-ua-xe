@@ -70,6 +70,10 @@ void glass_car(vec3 p,vec3 ray,int i,inout float nearest,inout vec3 color){
 		color+=vec3(.29,.33,.38)*trim*(1.-.74*night);
 		float pillar=1.-smoothstep(.022,.063,abs(a.z-.73));
 		color*=1.-.74*pillar;
+		// A narrow highlight along the sloping roof and the window sill.
+		float chrome=1.-smoothstep(.003,.021,abs(a.y-.805));
+		float strip=smoothstep(.11,.32,fract(a.z*.74+a.y*.56));
+		color+=vec3(.16,.21,.26)*(chrome+.35*strip)*(1.-.82*night);
 		color+=vec3(.065,.09,.115)*smoothstep(.99,1.16,a.y)*(1.-night);
 	}else if(abs(a.z)>2.15 && a.y>.47 && a.y<.64 && abs(a.x)>.44){
 		color=a.z>0.?vec3(.95,.97,1.)*(.54+3.*glass_signal[i].y):vec3(1.,.012,.003)*(.56+1.3*glass_signal[i].y+3.*glass_signal[i].z);
@@ -79,15 +83,17 @@ void glass_car(vec3 p,vec3 ray,int i,inout float nearest,inout vec3 color){
 		if(abs(a.z+.56)<.11 && abs(a.y-.589)<.022) color=vec3(.054);
 		vec2 hub=vec2(abs(a.z)-1.39,a.y-.282);
 		float radius=length(hub);
+		float arch=1.-smoothstep(.0,.023,abs(radius-.392));
+		color+=vec3(.16,.133,.105)*arch*(1.-.84*night);
 		if(radius<.367){
 			float spokes=smoothstep(.52,.86,cos(atan(hub.y,hub.x+.0001)*7.));
-			float alloy=.034+.143*spokes+.25*step(.188,radius);
+			float alloy=.044+.214*spokes+.33*step(.19,radius)+.18*step(radius,.055);
 			color=vec3(radius<.23?alloy:.009)*(1.-.79*night);
 		}
 	}
 }
 
-vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
+vec3 city_glass(float view_height, vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 	float cosine=clamp(abs(dot(n,eye)),0.,1.);
 	vec3 r=reflect(-eye,n);
 	vec3 sky=vec3(.027,.064,.136);
@@ -101,18 +107,37 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 		sky=mix(sky,vec3(.24,.31,.37)*(.66+.44*cloud.g),glass_weather.y);
 		sky+=vec3(1.,.81,.56)*pow(max(dot(glass_sun,r),0.),96.)*(1.-glass_weather.y);
 	}
+	// At mirror resolution a reflected facade occupies only a few pixels.
+	if(view_height<=160.) return sky*(.065+.23*smoothstep(-.12,.08,r.y));
 	float distance_to_eye=length(camera_origin-p);
 	float nearest=74.;
 	vec3 scene=sky;
 	if(r.y<-.001){
 		nearest=min(nearest,max(0.,p.y/-r.y));
 		scene=vec3(.068,.079,.092)*(1.-.77*glass_weather.z);
+		// Soft contact shadow under the player, in the same basis as the hull.
+		if(glass_signal[0].x>.5 && nearest<28.){
+			vec2 q=p.xz+r.xz*nearest-glass_pose[0].xy;
+			vec2 f=glass_pose[0].zw;
+			vec2 local=abs(vec2(dot(q,vec2(-f.y,f.x)),dot(q,f)))-vec2(.81,1.84);
+			scene*=.26+.74*smoothstep(.0,.64,length(max(local,vec2(0.))));
+		}
 		if(nearest<45. && distance_to_eye<42.){
 			vec2 pavement=(p.xz+r.xz*nearest)/2048.+.5;
 			vec4 pool=textureLod(glass_lights,pavement,1.65);
 			scene+=(pool.rgb+.62*pool.a*vec3(1.,.65,.32))*(.17+.91*glass_weather.z);
 		}
 	}
+	// Clip traversal to the nearest vehicle, preserving closer foliage and walls.
+	bool vehicle=false;
+	if(distance_to_eye<42. && (p.y<2.4 || r.y<0.)){
+		float limit=nearest;
+		for(int i=0;i<7;i++){
+			if(glass_signal[i].x>.5) glass_car(p,r,i,nearest,scene);
+		}
+		vehicle=nearest<limit;
+	}
+	float car_depth=nearest;
 	// Probe actual footprints, then refine the first occupied interval.
 	// Keep distant glass on the sky pass, including the rear-view camera.
 	float fade=1.-smoothstep(55.,94.,distance_to_eye);
@@ -166,6 +191,9 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 				float cornice=smoothstep(.429,.47,edge.y);
 				float lit=step(.61,fract(dot(floor(grid),vec2(.381,.743))));
 				vec3 wall=vec3(lot.g,(lot.g+lot.b)*.5,lot.b)*(.37-.28*window);
+				float ledge=smoothstep(.245,.27,edge.y)*(1.-smoothstep(.28,.31,edge.y));
+				float shutters=smoothstep(.282,.31,edge.x)*(1.-smoothstep(.38,.4,edge.x))*step(edge.y,.23);
+				wall*=1.+.31*ledge-.49*shutters;
 				wall*=.65+.35*smoothstep(.0,.23,fract(grid.y))+.14*cornice;
 				wall=mix(wall,sky*(.085+.16*fract(grid.y))*frame,window*.8);
 				window*=frame;
@@ -184,6 +212,7 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 			last=travel;
 		}
 	}
+	vehicle=vehicle && nearest==car_depth;
 	scene=mix(sky*(.24+.76*smoothstep(-.13,.02,r.y)),scene,fade);
 	if(r.y>.015 && glass_weather.z>.01 && distance_to_eye<48.){
 		float reach=(6.36-p.y)/r.y;
@@ -191,14 +220,6 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 			float lamp=textureLod(glass_lights,(p.xz+r.xz*reach)/2048.+.5,0.).a;
 			scene+=vec3(1.,.59,.24)*glass_weather.z*lamp*(.46+3.*lamp*lamp);
 		}
-	}
-	bool vehicle=false;
-	if(distance_to_eye<42. && (p.y<2.4 || r.y<0.)){
-		float limit=nearest;
-		for(int i=0;i<7;i++){
-			if(glass_signal[i].x>.5) glass_car(p,r,i,nearest,scene);
-		}
-		vehicle=nearest<limit;
 	}
 	float grazing=1.-cosine;
 	return scene*(vehicle?.82:(.29+.48*grazing*grazing)*(.81+.27*occupancy));
