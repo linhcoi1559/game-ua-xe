@@ -60,7 +60,9 @@ void fragment(){
 		if(COLOR.a>.992 && COLOR.a<.999){
 			// Grain follows the signboard rather than the world axes.
 			float wood=texture(grain,UV*vec2(1.3,5.6)).r;
-			ALBEDO*=.62+1.74*wood;
+			float plank=UV.x*29.;
+			float seam=smoothstep(.44,.5,abs(fract(plank)-.5))*(1.-smoothstep(.08,.42,fwidth(plank)));
+			ALBEDO*=(.56+1.94*wood)*(1.-.54*seam+.095*sin(floor(plank)*7.7));
 			ROUGHNESS=.42+.26*wood;
 		}
 		if(COLOR.a>.78 && COLOR.a<.91){
@@ -76,14 +78,23 @@ void fragment(){
 		ROUGHNESS=.91;
 	}else if(COLOR.a>.75){
 		// Entrance glass is darker than the illuminated display on either side.
-		float transom=1.-smoothstep(.01,.026,abs(UV.y-.24));
 		float curtain=smoothstep(.56,.87,UV.x)*(.67+.26*cos(UV.x*33.));
-		float reveal=smoothstep(.0,.13,min(UV.x,1.-UV.x))*(1.-transom);
+		float reveal=smoothstep(.0,.035,min(UV.x,1.-UV.x));
 		ALBEDO=mix(vec3(.012,.018,.021),COLOR.rgb*(1.43-UV.y),reveal);
 		EMISSION=vec3(.96,.56,.26)*night_glow*reveal*(.13+.21*curtain);
 		EMISSION+=city_glass(CAMERA_POSITION_WORLD,world,normalize(axis),mat3(INV_VIEW_MATRIX)*VIEW,shop_seed)*reveal*.94;
 		ROUGHNESS=.19;
 		METALLIC=.34;
+	}else if(COLOR.a>.724){
+		vec2 cell=vec2(UV.x*7.,UV.y*1.5);
+		vec2 grid=abs(fract(vec2(cell.x+cell.y,cell.x-cell.y))-.5);
+		float lead=smoothstep(.436,.49,max(grid.x,grid.y));
+		float inlay=1.-smoothstep(.11,.155,length(grid));
+		float detail=1.-smoothstep(.08,.52,fwidth(cell.x));
+		vec3 tile=mix(COLOR.rgb,vec3(.86,.405,.09),inlay*detail);
+		ALBEDO=mix(tile,vec3(.49,.28,.094),lead*detail);
+		EMISSION=tile*(.54+1.45*night_glow)*(1.-lead*detail);
+		ROUGHNESS=.26;
 	}else if(COLOR.a>.68){
 		float line=world.y*103.;
 		float fade=1.-smoothstep(1.5,3.8,fwidth(line));

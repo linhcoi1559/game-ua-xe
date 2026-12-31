@@ -1,4 +1,5 @@
 uniform sampler2D glass_cloud : repeat_enable, filter_linear_mipmap;
+uniform sampler2D glass_lights : repeat_disable, filter_linear_mipmap;
 uniform vec3 glass_sun;
 uniform vec3 glass_weather; // dusk, overcast, night
 
@@ -65,6 +66,8 @@ void glass_car(vec3 p,vec3 ray,int i,inout float nearest,inout vec3 color){
 	color*=.75+.25*smoothstep(.08,.47,a.y);
 	if(hit==cab.x && a.y<1.15 && abs(a.z+.27)>.052){
 		color=mix(vec3(.009,.027,.046),vec3(.071,.149,.22),smoothstep(.8,1.22,a.y))*(1.-.79*night);
+		float trim=smoothstep(.143,.176,abs(a.y-.964));
+		color+=vec3(.29,.33,.38)*trim*(1.-.74*night);
 		float pillar=1.-smoothstep(.022,.063,abs(a.z-.73));
 		color*=1.-.74*pillar;
 		color+=vec3(.065,.09,.115)*smoothstep(.99,1.16,a.y)*(1.-night);
@@ -104,6 +107,11 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 	if(r.y<-.001){
 		nearest=min(nearest,max(0.,p.y/-r.y));
 		scene=vec3(.068,.079,.092)*(1.-.77*glass_weather.z);
+		if(nearest<45. && distance_to_eye<42.){
+			vec2 pavement=(p.xz+r.xz*nearest)/2048.+.5;
+			vec4 pool=textureLod(glass_lights,pavement,1.65);
+			scene+=(pool.rgb+.62*pool.a*vec3(1.,.65,.32))*(.17+.91*glass_weather.z);
+		}
 	}
 	// Probe actual footprints, then refine the first occupied interval.
 	// Keep distant glass on the sky pass, including the rear-view camera.
@@ -162,12 +170,28 @@ vec3 city_glass(vec3 camera_origin, vec3 p, vec3 n, vec3 eye, float occupancy) {
 				wall=mix(wall,sky*(.085+.16*fract(grid.y))*frame,window*.8);
 				window*=frame;
 				scene=mix(wall,wall*.096+vec3(.82,.39,.119)*window*lit,glass_weather.z);
+				// Reuse the shop light atlas at the reflected facade intersection.
+				if(hit.y<3.55 && travel<47.){
+					vec3 shop=textureLod(glass_lights,hit.xz/2048.+.5,.85).rgb;
+					float bars=smoothstep(.025,.067,abs(fract(grid.x*2.)-.5));
+					float display=step(.58,hit.y)*step(hit.y,2.61)*bars;
+					float sign=step(2.88,hit.y)*step(hit.y,3.36)*step(.29,fract(grid.x*9.));
+					scene=mix(scene,sky*.118,display*.53);
+					scene+=shop*(display*.86+sign*2.4)*(.39+glass_weather.z);
+				}
 				break;
 			}
 			last=travel;
 		}
 	}
 	scene=mix(sky*(.24+.76*smoothstep(-.13,.02,r.y)),scene,fade);
+	if(r.y>.015 && glass_weather.z>.01 && distance_to_eye<48.){
+		float reach=(6.36-p.y)/r.y;
+		if(reach>0. && reach<nearest){
+			float lamp=textureLod(glass_lights,(p.xz+r.xz*reach)/2048.+.5,0.).a;
+			scene+=vec3(1.,.59,.24)*glass_weather.z*lamp*(.46+3.*lamp*lamp);
+		}
+	}
 	bool vehicle=false;
 	if(distance_to_eye<42. && (p.y<2.4 || r.y<0.)){
 		float limit=nearest;

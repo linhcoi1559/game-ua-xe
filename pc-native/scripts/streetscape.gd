@@ -39,7 +39,10 @@ func bind_lights(road: ShaderMaterial, poles: Array[OmniLight3D]):
 				value.a=maxf(value.a,exp(-.72*(x*x+y*y)))
 				lights.set_pixelv(at,value)
 	lights.generate_mipmaps()
-	road.set_shader_parameter("city_lights",ImageTexture.create_from_image(lights))
+	var light_map := ImageTexture.create_from_image(lights)
+	road.set_shader_parameter("city_lights",light_map)
+	for mat in parent.glass_materials:
+		mat.set_shader_parameter("glass_lights",light_map)
 	lights=null
 
 var frame := Transform3D.IDENTITY
@@ -510,6 +513,21 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 						box(slot*w*.307,.19+rail*.14,.467,w*.29,.105,.05,bronze)
 			box(0,1.38,.05,w-.2,2.76,.095,"171d1c")
 			var door := entrance*w*.307
+			# Leaded fanlight recessed between brass stops.
+			var jewel := "286356" if variant%2 else "874629"
+			box(door,2.42,.202,w*.265,.455,.045,Color(Color(jewel),.735))
+			for y in [2.205,2.64]:
+				box(door,y,.239,w*.27,.036,.046,"deb473")
+			for jamb in [-1,1]:
+				box(door+jamb*w*.081,2.42,.24,.031,.445,.036,bronze)
+				box(door+jamb*w*.072,.372,.215,w*.107,.021,.024,"d3a15e")
+			if gap>1.4 and variant in [1,3,5]:
+				for j in [-1,1]:
+					var hook:float = j*w*.396
+					box(hook,3.615,.41,w*.17,.16,.365,"914b32")
+					box(hook,3.69,.41,w*.178,.042,.39,"ca845b")
+					vine(hook,3.8,.64,seed_id+j)
+					vine(hook+j*.146,3.79,.63,seed_id+9*j)
 			box(door,1.27,.11,w*.265,2.44,.055,"23312f")
 			box(door,2.15,.19,w*.28,.08,.096,bronze)
 			box(door,1.33,.155,.048,2.45,.05,bronze)
@@ -679,6 +697,12 @@ func promenade(a:Vector2,b:Vector2,landing:Vector2):
 		box(0,.49,0,span+.02,.061,.072,"36504a")
 		# Occasional railing baskets, anchored to both horizontal rails.
 		var basket := absi(hash(Vector2i((mid*10.).round())))
+		if span>1.65 and basket%5!=0:
+			for side in [-1,1]:
+				var tip := Vector2(.235*side,.746)
+				profile(Vector2(0,.523),tip,0,.029,"91713f")
+				profile(Vector2(0,.957),tip,0,.029,"91713f")
+			box(0,.746,0,.109,.109,.133,"c19556")
 		if span>1.65 and basket%5==0:
 			box(0,.83,0,1.42,.32,.408,"804933")
 			box(0,.96,0,1.49,.065,.456,"bd8051")
@@ -779,6 +803,9 @@ func dress(trees: Array[Vector3]):
 			for side in [-1,1]:
 				box(side*.69,.34,0,.095,.55,.48,"26312e")
 				box(side*.69,.68,.24,.08,.77,.08,"26312e")
+				box(side*.69,.731,-.178,.047,.241,.055,"26312e")
+				box(side*.69,.842,0,.072,.055,.486,"354841")
+				box(side*.69,.873,0,.074,.02,.472,"bc8c54")
 			for i in 4:
 				box(0,.6,i*.13-.2,1.77,.075,.11,"975631")
 				box(0,.72+i*.11,.22,1.77,.085,.055,"b87849")
@@ -790,6 +817,11 @@ func dress(trees: Array[Vector3]):
 				box(0,.338,side*.396,1.69,.22,.03,"59473b" if kind%2 else "968269")
 			if kind%2==0:
 				vine(.55,.784,-.42,kind+int(p.x))
+			if kind%3!=0:
+				# Recessed terracotta panels and a second trailing plant.
+				for rib in range(-4,5):
+					box(rib*.187,.34,0,.149,.265,.84,"a75d41" if kind%2 else "827061")
+				vine(-.62,.921,-.462,kind+int(p.y))
 			box(0,.58,0,2.13,.1,.83,"cfb896")
 			box(0,.14,0,2.14,.11,.85,"57483d")
 			box(0,.493,0,2.07,.052,.805,"b99c76")
