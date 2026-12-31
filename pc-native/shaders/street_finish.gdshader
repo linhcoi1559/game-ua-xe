@@ -47,7 +47,33 @@ void fragment(){
 		}
 		ROUGHNESS=.69+.25*surface.r;
 		// Fluted pilasters and a toothed cornice share the existing block MultiMesh.
-		if(COLOR.a>.93 && COLOR.a<.99 && abs(axis.y)<.4){
+		if(COLOR.a>.974 && COLOR.a<.984 && world.y<.15 && axis.y>.9){
+			// Cast iron grate. Fade the narrow gaps before they alias.
+			float u=UV.x*10.;
+			float rib=smoothstep(.205,.29,abs(fract(u)-.5));
+			float rim=smoothstep(.4,.44,abs(UV.y-.5));
+			float metal=mix(max(rib,rim),.6,smoothstep(.1,.5,fwidth(u)));
+			ALBEDO=COLOR.rgb*(.056+.78*metal);
+			METALLIC=.61*metal;
+			ROUGHNESS=.52;
+		}else if(COLOR.a>.984 && COLOR.a<.992 && abs(axis.y)<.4){
+			float blade=world.y*11.;
+			float fade=1.-smoothstep(.19,.59,fwidth(blade));
+			float slat=fract(blade);
+			ALBEDO*=mix(.71,.24+.97*smoothstep(.07,.88,slat),fade);
+			NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(0.,fade*(.42-.95*step(.93,slat)),0.));
+		}else if(COLOR.a>.974 && COLOR.a<.984 && abs(axis.y)<.4){
+			vec2 tiles=uv*4.8;
+			vec2 t=fract(tiles)-.5;
+			float aa=clamp(max(fwidth(tiles.x),fwidth(tiles.y)),.01,.22);
+			float diamond=abs(t.x)+abs(t.y);
+			float petal=abs(length(abs(t)-.235)-.153);
+			float ornament=1.-smoothstep(.014,.034+aa,min(petal,abs(diamond-.44)));
+			float grout=smoothstep(.476-aa,.5,max(abs(t.x),abs(t.y)));
+			vec3 glaze=mix(COLOR.rgb*1.8,vec3(.072,.26,.23),step(.5,diamond));
+			ALBEDO=mix(glaze,vec3(.83,.64,.37),max(ornament,grout)*(.87-2.6*aa));
+			ROUGHNESS=.29+.42*grout;
+		}else if(COLOR.a>.93 && COLOR.a<.974 && abs(axis.y)<.4){
 			bool column=COLOR.a<.955;
 			float phase=column?UV.x*4.:uv.x*3.8;
 			float fade=1.-smoothstep(.17,.56,fwidth(phase));
@@ -75,6 +101,9 @@ void fragment(){
 		float aa=clamp(fwidth(u),.008,.22);
 		float stripe=smoothstep(.37-aa,.37+aa,abs(fract(u)-.5));
 		ALBEDO=mix(COLOR.rgb,vec3(.72,.56,.33),stripe)*(.84+.13*cos(6.283*u));
+		float seam=1.-smoothstep(.012,.042,abs(fract(u)-.5));
+		float piping=1.-smoothstep(.012,.039,abs(UV.y-.88));
+		ALBEDO+=vec3(.26,.19,.11)*(seam*.27+piping*.65)*(1.-smoothstep(.05,.2,aa));
 		ROUGHNESS=.91;
 	}else if(COLOR.a>.75){
 		// Entrance glass is darker than the illuminated display on either side.

@@ -46,6 +46,23 @@ func run():
 			if a.r-b.r>.1 and b.b-a.b>.1: changed+=1
 	print("GLASS_TEST active=",active," cleared=",cleared," paint_pixels=",changed)
 	var passed:=active>0 and cleared and changed>red.get_width()*red.get_height()*.0004
+	# The right-hand pane reflects a lamp shaft behind the car. Remove the
+	# position map only, keeping car paint, weather and lighting identical.
+	var empty := Image.create(1,1,false,Image.FORMAT_RGF)
+	empty.fill(Color.BLACK)
+	var blank := ImageTexture.create_from_image(empty)
+	for material in game.world.glass_materials:
+		material.set_shader_parameter("glass_posts",blank)
+	var unlit_post := await frame()
+	var post_pixels := 0
+	var area := Rect2i(int(blue.get_width()*.517),int(blue.get_height()*.39),
+			int(blue.get_width()*.054),int(blue.get_height()*.125))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			if unlit_post.get_pixel(x,y).get_luminance()-blue.get_pixel(x,y).get_luminance()>.12:
+				post_pixels+=1
+	print("POST_TEST pixels=",post_pixels," area=",area.get_area())
+	passed=passed and post_pixels>area.get_area()*.015
 	lens.queue_free()
 	game.car_audio.player.stop()
 	game.car_audio.playback=null

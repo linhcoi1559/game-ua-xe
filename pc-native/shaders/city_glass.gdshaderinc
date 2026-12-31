@@ -1,5 +1,6 @@
 uniform sampler2D glass_cloud : repeat_enable, filter_linear_mipmap;
 uniform sampler2D glass_lights : repeat_disable, filter_linear_mipmap;
+uniform sampler2D glass_posts : repeat_disable, filter_nearest;
 uniform vec3 glass_sun;
 uniform vec3 glass_weather; // dusk, overcast, night
 
@@ -138,6 +139,31 @@ vec3 city_glass(float view_height, vec3 camera_origin, vec3 p, vec3 n, vec3 eye,
 		vehicle=nearest<limit;
 	}
 	float car_depth=nearest;
+	// Intersect nearby lamp posts before tracing buildings. Test the curved
+	// shaft and lantern separately, keeping anything closer in front of them.
+	if(distance_to_eye<34. && (p.y<7.4 || r.y<0.)){
+		float horizontal=length(r.xz);
+		vec2 dir=r.xz/max(horizontal,.001);
+		for(int k=0;k<5;k++){
+			float probe=3.+6.*float(k);
+			if(probe-3.>=nearest*horizontal) break;
+			vec2 post=textureLod(glass_posts,(p.xz+dir*probe)/2048.+.5,0.).rg;
+			if(post.x==0.) continue;
+			vec2 delta=post-1024.-p.xz;
+			float depth=dot(delta,dir)/max(horizontal,.001);
+			float y=p.y+depth*r.y;
+			if(depth<.24 || depth>=nearest || y<.0 || y>7.32) continue;
+			float side=dot(delta,vec2(-dir.y,dir.x));
+			float radius=y<.85?.173:mix(.13,.08,y*.15);
+			if(y>6.32) radius=y<6.97?.265:(y<7.12?.34:.128);
+			if(abs(side)>radius) continue;
+			nearest=depth;
+			float gloss=1.-smoothstep(.0,.4,abs(side/radius+.46));
+			scene=vec3(.027,.054,.048)*(.6+1.85*gloss)*(1.-.65*glass_weather.z);
+			if(y>6.41 && y<6.97 && abs(side)<.234)
+				scene=vec3(1.,.59,.26)*(.33+3.4*glass_weather.z);
+		}
+	}
 	// Probe actual footprints, then refine the first occupied interval.
 	// Keep distant glass on the sky pass, including the rear-view camera.
 	float fade=1.-smoothstep(55.,94.,distance_to_eye);
@@ -221,6 +247,16 @@ vec3 city_glass(float view_height, vec3 camera_origin, vec3 p, vec3 n, vec3 eye,
 			scene+=vec3(1.,.59,.24)*glass_weather.z*lamp*(.46+3.*lamp*lamp);
 		}
 	}
+	// Rain beads catch light on the upper rim of each droplet.
 	float grazing=1.-cosine;
+	if(glass_weather.y>.1 && distance_to_eye<13. && abs(n.y)<.35){
+		vec2 tile=vec2(dot(p.xz,vec2(n.z,-n.x)),p.y)*vec2(27.,19.);
+		vec2 id=floor(tile);
+		float seed=fract(52.982*fract(dot(id,vec2(.06711,.00584))));
+		vec2 bead=fract(tile)-.23-.53*vec2(seed,fract(seed*37.));
+		float rim=1.-smoothstep(.012,.048,abs(length(bead)-.115));
+		float wet=glass_weather.y*(1.-smoothstep(4.,13.,distance_to_eye))*step(.71,seed);
+		scene+=vec3(.21,.27,.31)*wet*rim*smoothstep(-.07,.08,bead.y);
+	}
 	return scene*(vehicle?.82:(.29+.48*grazing*grazing)*(.81+.27*occupancy));
 }

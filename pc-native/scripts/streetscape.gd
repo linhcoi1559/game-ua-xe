@@ -27,6 +27,25 @@ func mark_display(pos: Vector2, normal: Vector2, width: float, variant: int, see
 				var old:=lights.get_pixelv(at)
 				lights.set_pixelv(at,Color(maxf(old.r,tint.r*falloff),maxf(old.g,tint.g*falloff),maxf(old.b,tint.b*falloff),0.))
 
+# Store the closest lantern in each 4 m cell once at load time. The glass
+# shader checks precise lateral distance instead of reflecting a whole cell.
+var lanterns := PackedVector2Array()
+
+func lantern_map() -> ImageTexture:
+	var grid := Image.create(512,512,false,Image.FORMAT_RGF)
+	for lamp in lanterns:
+		var tile := Vector2i((lamp*.25).floor())+Vector2i(256,256)
+		for i in range(-2,3):
+			for j in range(-2,3):
+				var at := tile+Vector2i(i,j)
+				if at.x<0 or at.y<0 or at.x>=512 or at.y>=512: continue
+				var old := grid.get_pixelv(at)
+				var center := Vector2(at)*4.-Vector2.ONE*1022.
+				if old.r==0. or center.distance_squared_to(lamp)<center.distance_squared_to(Vector2(old.r-1024.,old.g-1024.)):
+					grid.set_pixelv(at,Color(lamp.x+1024.,lamp.y+1024.,0.))
+	lanterns.clear()
+	return ImageTexture.create_from_image(grid)
+
 func bind_lights(road: ShaderMaterial, poles: Array[OmniLight3D]):
 	for pole in poles:
 		var loc:=pole.global_position
@@ -41,7 +60,9 @@ func bind_lights(road: ShaderMaterial, poles: Array[OmniLight3D]):
 	lights.generate_mipmaps()
 	var light_map := ImageTexture.create_from_image(lights)
 	road.set_shader_parameter("city_lights",light_map)
+	var posts := lantern_map()
 	for mat in parent.glass_materials:
+		mat.set_shader_parameter("glass_posts",posts)
 		mat.set_shader_parameter("glass_lights",light_map)
 	lights=null
 
@@ -96,6 +117,8 @@ func setup(root: Node3D, streets: Array):
 					orient(p,out)
 					var w := d.length()/count
 					box(0,.06,0,w-.015,.12,.32,"736c63")
+					if j%4==1 and w>1.:
+						box(0,.124,0,.66,.016,.261,Color(.39,.38,.36,.978))
 					box(0,.048,.97,w-.018,.096,1.57,"5f5951" if j%2 else "655f57")
 
 func orient(p: Vector2, n: Vector2):
@@ -283,6 +306,15 @@ func facade_trim(w: float, h: float, seed_id: int, finish: int):
 		elif module==2 and floor_id==0:
 			box(0,base+lift*.88,.54,w,.108,1.08,metal,.26)
 			box(0,base+lift*.88-.17,1.05,w,.085,.09,stone)
+			# Recessed timber sun screens with projecting planter sills.
+			for side in [-1,1]:
+				var cx:float = side*w*.31
+				box(cx,base+lift*.49,.54,w*.186,lift*.535,.075,Color(Color(metal),.988))
+				for edge in [-1,1]:
+					box(cx+edge*w*.093,base+lift*.49,.58,.054,lift*.55,.095,stone)
+				box(cx,base+lift*.21,.64,w*.224,.21,.39,"935539")
+				box(cx,base+lift*.21+.115,.64,w*.23,.042,.417,"c98859")
+				vine(cx,base+lift*.21+.22,.86,seed_id+side)
 		elif module==0 and floor_id==0:
 			# A pair of traditional painted folding shutters stood partly open.
 			for side in [-1,1]:
@@ -290,6 +322,8 @@ func facade_trim(w: float, h: float, seed_id: int, finish: int):
 				var pivot := frame
 				frame = frame.translated_local(Vector3(bx+side*w*.119,base+lift*.46,.43)).rotated_local(Vector3.UP,-side*.56)
 				box(side*.157,0,0,.32,lift*.51,.064,metal)
+				box(side*.157,0,.037,.248,lift*.45,.027,Color(Color(metal),.988))
+				box(side*.157,0,.062,.27,.052,.032,stone)
 				for band in [-.21,.21]:
 					box(side*.157,lift*band,.04,.32,.046,.024,stone)
 				frame = pivot
@@ -532,6 +566,15 @@ func facade(poly: PackedVector2Array, height: float, id: int):
 			box(door,2.15,.19,w*.28,.08,.096,bronze)
 			box(door,1.33,.155,.048,2.45,.05,bronze)
 			box(door,.15,.29,w*.31,.15,.54,"746a5e")
+			box(door,.213,.559,w*.31,.029,.026,"cead78")
+			if gap>1.25 and w>4.3 and variant in [0,2,5]:
+				# Glazed tile kickboards below the display windows.
+				for side in [-1,1]:
+					var slot:float = 0. if side==entrance else side
+					var cx := slot*w*.307
+					box(cx,.421,.503,w*.281,.418,.038,Color(Color(paint),.978))
+					for trim_y in [.196,.648]:
+						box(cx,trim_y,.52,w*.286,.036,.055,"b88855")
 			for side in [-1,1]:
 				var dx:float = door+side*w*.071
 				box(dx,.55,.163,w*.129,.55,.045,bronze)
@@ -696,6 +739,9 @@ func promenade(a:Vector2,b:Vector2,landing:Vector2):
 		box(-span*.5,1.146,0,.126,.08,.126,"273c37")
 		box(0,1.,0,span+.02,.082,.092,"263b37")
 		box(0,.49,0,span+.02,.061,.072,"36504a")
+		# Low stone plinth and cap around the rail foot.
+		box(-span*.5,.437,0,.285,.165,.294,"8a8474")
+		box(-span*.5,.536,0,.316,.047,.315,"c2b397")
 		# Occasional railing baskets, anchored to both horizontal rails.
 		var basket := absi(hash(Vector2i((mid*10.).round())))
 		if span>1.65 and basket%5!=0:
@@ -729,6 +775,7 @@ func vine(x:float,y:float,z:float,seed_id:int):
 		shrubs.append(frame*Transform3D(basis,at))
 
 func lantern(p:Vector3):
+	lanterns.append(Vector2(p.x,p.z))
 	orient(Vector2(p.x,p.z),Vector2.UP)
 	for y in [.16,.78,6.36]:
 		var r:float = .43 if y<.2 else .32
